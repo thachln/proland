@@ -1,0 +1,151 @@
+# Kế hoạch làm website giới thiệu bất động sản
+
+Tài liệu này dành cho người mới lập trình. Hãy làm từng giai đoạn, chạy thử sau mỗi giai đoạn và lưu lại thay đổi trước khi chuyển tiếp. Các prompt mẫu để giao việc cho AI nằm trong thư mục `plan/prompts/`.
+
+## 1. Đề xuất cách làm
+
+- **Dữ liệu bất động sản:** lưu thành các tệp JSON và ảnh trong dự án. Không cần nhập danh sách bất động sản vào cơ sở dữ liệu.
+- **Front-end:** giao diện web hiển thị danh sách, trang chi tiết, ảnh và các nút liên hệ.
+- **Back-end:** Rust với Axum cung cấp trang web/tệp tĩnh và API nhận yêu cầu liên hệ.
+- **Cơ sở dữ liệu:** Supabase PostgreSQL để lưu khách hàng gửi biểu mẫu. Rust dùng SQLx kết nối trực tiếp với PostgreSQL.
+- **Thông tin bí mật:** chỉ đặt chuỗi kết nối trong biến môi trường của máy chủ. Không đưa key hoặc chuỗi kết nối vào JavaScript, HTML, JSON công khai, Git hay ảnh chụp màn hình.
+
+Đây là phương án để trải nghiệm Rust mà vẫn giữ phần nội dung dễ sửa. Nếu ưu tiên ra mắt nhanh hơn là học Rust, có thể thay backend Rust bằng một dịch vụ backend được quản lý; không nên trộn nhiều lựa chọn trong lần làm đầu.
+
+## 2. Cần chuẩn bị trước
+
+1. Tạo một bản sao lưu ảnh và thông tin gốc; không dùng bản duy nhất để chỉnh sửa.
+2. Tập hợp thông tin cho từng căn/miếng đất:
+   - Mã tin duy nhất, tiêu đề, loại bất động sản, giá và đơn vị tiền.
+   - Diện tích, địa chỉ/khu vực, mô tả, tình trạng còn bán/đã bán.
+   - Điểm nổi bật và thông tin nào được phép công khai.
+   - Tên các ảnh, ảnh bìa và thứ tự hiển thị.
+3. Chọn thông tin liên hệ sẽ công khai: số điện thoại, Zalo, Facebook Messenger, WhatsApp, Viber.
+4. Chọn tên miền và nơi triển khai. Đưa nhà cung cấp lên bước sau khi ứng dụng chạy được trên máy cá nhân.
+5. Tạo tài khoản Supabase khi sẵn sàng làm phần lưu yêu cầu liên hệ. Bật xác thực nhiều lớp cho tài khoản quản trị.
+
+Không đưa giấy tờ tùy thân, số điện thoại của chủ nhà, tọa độ/chỉ dẫn riêng hoặc dữ liệu cá nhân chưa được phép công bố vào nội dung công khai.
+
+## 3. Cấu trúc dữ liệu khởi đầu
+
+Đề nghị dùng cấu trúc đơn giản sau; AI có thể điều chỉnh sau khi kiểm tra dự án:
+
+```text
+proland/
+  data/
+    properties/
+      nha-pho-001.json
+      dat-nen-002.json
+  public/
+    images/
+      nha-pho-001/
+        cover.webp
+        phong-khach.webp
+      dat-nen-002/
+        cover.webp
+  src/
+  migrations/
+  .env.example
+  .gitignore
+```
+
+Mỗi JSON là một tin. Ví dụ:
+
+```json
+{
+  "id": "nha-pho-001",
+  "title": "Nhà phố gần trung tâm",
+  "type": "house",
+  "status": "available",
+  "price": 3200000000,
+  "currency": "VND",
+  "area_m2": 72,
+  "location": "Quận ..., TP. ...",
+  "description": "Mô tả đã được chủ sở hữu cho phép công khai.",
+  "features": ["Đường ô tô", "Gần trường học"],
+  "images": [
+    { "src": "/images/nha-pho-001/cover.webp", "alt": "Mặt tiền căn nhà", "cover": true },
+    { "src": "/images/nha-pho-001/phong-khach.webp", "alt": "Phòng khách", "cover": false }
+  ]
+}
+```
+
+Thống nhất định dạng trước khi nhập nhiều tin. Dùng mã tin không dấu, duy nhất; tên tệp ảnh không dấu, ngắn gọn; ảnh bìa có kích thước hợp lý và định dạng WebP/JPEG. Không đưa đường dẫn máy tính cá nhân vào JSON. Kiểm tra quyền sử dụng ảnh và nội dung trước khi công khai.
+
+## 4. Lộ trình thực hiện
+
+### Giai đoạn 1 — Khảo sát và dựng khung
+
+- Cho AI đọc README, mã nguồn hiện tại và trạng thái Git trước khi thay đổi.
+- Chốt cấu trúc dự án, phiên bản công cụ, lệnh chạy và phạm vi MVP.
+- Tạo khung Rust, kiểm tra chạy được trên máy cá nhân.
+
+**Hoàn tất khi:** có hướng dẫn chạy rõ ràng, ứng dụng khởi động được và không ghi đè các thay đổi có sẵn.
+
+### Giai đoạn 2 — Chuẩn bị dữ liệu và giao diện
+
+- Thêm 1–2 bất động sản mẫu bằng JSON và ảnh đã được phép dùng.
+- Xây danh sách, trang chi tiết, lọc cơ bản và trạng thái còn bán/đã bán.
+- Làm giao diện dùng được trên điện thoại; mô tả ảnh có văn bản thay thế.
+
+**Hoàn tất khi:** có thể thêm một tin mới bằng cách thêm JSON/ảnh, không cần sửa cơ sở dữ liệu hay mã nguồn giao diện.
+
+### Giai đoạn 3 — Nhận yêu cầu liên hệ và lưu PostgreSQL
+
+- Tạo bảng yêu cầu liên hệ bằng migration có thể chạy lặp/kiểm soát phiên bản.
+- Rust API kiểm tra dữ liệu, ghi vào PostgreSQL bằng truy vấn tham số hóa.
+- Chỉ lưu thông tin tối thiểu cần thiết, ví dụ tên (không bắt buộc), phương thức liên hệ, nội dung, mã bất động sản, thời điểm và đồng ý được liên hệ.
+- Có thông báo thành công/lỗi phù hợp; không trả lỗi nội bộ hoặc thông tin kết nối cho khách truy cập.
+
+**Hoàn tất khi:** biểu mẫu hợp lệ được lưu, dữ liệu sai bị từ chối, lỗi DB không làm lộ bí mật và có thể kiểm tra bản ghi trong Supabase.
+
+### Giai đoạn 4 — Nút liên hệ, quyền riêng tư và chống spam
+
+- Tạo liên kết `tel:` cho điện thoại; liên kết Zalo, Messenger, WhatsApp và Viber bằng thông tin/tên tài khoản chính xác do chủ sở hữu cung cấp.
+- Cung cấp biểu mẫu trên website để nội dung được ghi nhận vào PostgreSQL. Nút mở ứng dụng chat không tự động lưu nội dung hội thoại vào CSDL.
+- Thêm kiểm tra đầu vào ở máy chủ, giới hạn tần suất gửi và biện pháp chống spam phù hợp.
+- Viết thông báo quyền riêng tư ngắn, nói rõ dữ liệu nào được thu thập, mục đích và cách liên hệ/yêu cầu xóa.
+
+**Hoàn tất khi:** kiểm tra từng liên kết trên điện thoại và máy tính; biểu mẫu hoạt động kể cả khi khách không dùng ứng dụng nhắn tin.
+
+### Giai đoạn 5 — Kiểm thử, triển khai và vận hành
+
+- Kiểm tra dữ liệu thiếu/sai, ảnh hỏng, trang không tìm thấy, màn hình nhỏ, gửi biểu mẫu nhiều lần và lỗi kết nối DB.
+- Triển khai ứng dụng Rust lên dịch vụ hỗ trợ chạy backend; cấu hình biến môi trường bí mật ở nơi triển khai, dùng HTTPS và tên miền riêng.
+- Thiết lập sao lưu/khôi phục phù hợp, giới hạn quyền truy cập Supabase và kiểm tra log không chứa thông tin nhạy cảm.
+- Sau khi phát hành, kiểm tra trang và gửi thử một yêu cầu thật có nội dung nhận biết là thử nghiệm rồi xóa theo quy trình.
+
+**Hoàn tất khi:** website dùng HTTPS, nội dung đúng, liên hệ tới đúng tài khoản, dữ liệu thử được lưu và không có bí mật trong mã nguồn công khai.
+
+## 5. Quy tắc bảo vệ key và dữ liệu
+
+- Không bao giờ đặt `service_role`, mật khẩu PostgreSQL hoặc `DATABASE_URL` trong mã front-end, biến `VITE_*`/`NEXT_PUBLIC_*`, kho Git, file JSON của bất động sản hoặc câu trả lời hiển thị cho trình duyệt. Với kết nối PostgreSQL trực tiếp từ Rust, không cần đưa Supabase `service_role` key vào ứng dụng.
+- Dùng `DATABASE_URL` chỉ trong tiến trình Rust ở máy cá nhân qua `.env` (đã nằm trong `.gitignore`) và trong kho secret/environment variables của dịch vụ triển khai. Chỉ commit `.env.example` với giá trị giả như `DATABASE_URL=replace_me`.
+- Không gửi key thật cho AI, không dán vào chat, issue, log hay ảnh chụp. Nếu lỡ lộ, thu hồi/đổi key ngay.
+- Tắt quyền truy cập công khai không cần thiết; bật Row Level Security (RLS) cho bảng. Khi chỉ Rust backend truy cập DB, không cấp quyền ghi DB cho khách/anon trực tiếp. Dùng một vai trò PostgreSQL runtime riêng, chỉ có quyền cần thiết (thường là `INSERT` vào bảng yêu cầu liên hệ); tách vai trò này khỏi vai trò chủ bảng/migration và không cho nó quyền `BYPASSRLS`. Không giả định RLS bảo vệ được bảng nếu kết nối ứng dụng bằng vai trò chủ bảng hoặc vai trò có `BYPASSRLS`; hãy xác minh quyền thực tế. Dùng thông tin migration có quyền cao hơn riêng, chỉ trong lúc chạy migration đáng tin cậy, không đưa vào môi trường chạy ứng dụng.
+- API công khai vẫn có thể bị spam dù key an toàn: xác thực dữ liệu, giới hạn tần suất, giới hạn kích thước request và theo dõi lỗi.
+- Không lưu thông tin thanh toán, giấy tờ hoặc dữ liệu nhạy cảm trong biểu mẫu khách hàng.
+
+## 6. Các câu hỏi cần chốt trước khi phát triển
+
+- Có bao nhiêu bất động sản và ảnh trung bình mỗi tin?
+- Giá hiển thị chính xác hay “thỏa thuận”? Có cần lọc theo khu vực, giá, loại và diện tích?
+- Thông tin liên hệ/đường dẫn tài khoản cho từng nền tảng là gì?
+- Biểu mẫu cần hỏi những trường nào, ai sẽ tiếp nhận và xử lý yêu cầu?
+- Nội dung có cần tiếng Anh hoặc nhiều người quản lý không?
+- Tên miền/ngân sách triển khai và ai có quyền truy cập dữ liệu khách hàng?
+
+## 7. Danh sách kiểm tra trước khi công khai
+
+- [ ] Nội dung, giá, khu vực và ảnh đã được kiểm tra và được phép công khai.
+- [ ] Ảnh tối ưu dung lượng, có văn bản thay thế, không chứa thông tin riêng tư.
+- [ ] Các nút liên hệ đúng tài khoản và hoạt động trên điện thoại.
+- [ ] Biểu mẫu có thông báo quyền riêng tư và không hỏi quá nhiều dữ liệu.
+- [ ] API xác thực dữ liệu, giới hạn spam và không lộ lỗi nội bộ.
+- [ ] `.env` bị Git bỏ qua; không có key thật trong lịch sử/mã nguồn/front-end.
+- [ ] HTTPS bật; quyền Supabase và sao lưu được kiểm tra.
+- [ ] Có cách cập nhật/ẩn tin đã bán bằng cách sửa dữ liệu nội dung.
+
+## 8. Cách dùng prompt
+
+Mở prompt theo thứ tự trong `plan/prompts/`. Dán từng prompt vào công cụ AI đang hỗ trợ làm việc với thư mục dự án. Đừng giao toàn bộ website trong một lần: yêu cầu AI nêu file dự định sửa, thực hiện một giai đoạn, chạy kiểm tra và báo cáo file/lệnh/kết quả. Không cung cấp bí mật thật cho AI.
