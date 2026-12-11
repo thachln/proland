@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Thông tin nhà và đất đang được giới thiệu.">
+    <title>ProLand - Nhà và đất</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/">ProLand</a>
+      <span class="header-note">Thông tin nhà và đất</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">BẤT ĐỘNG SẢN</p>
+        <h1>Tìm nơi phù hợp với bạn</h1>
+        <p>Thông tin được cập nhật từ danh sách tin đã xác minh.</p>
+      </section>
+
+      <p id="page-message" class="notice" role="status" aria-live="polite"></p>
+      <section id="property-list" class="property-grid" aria-label="Danh sách bất động sản"></section>
+      <section id="property-detail" class="property-detail" aria-live="polite"></section>
+
+      <section class="contact-section">
+        <div>
+          <p class="eyebrow">LIÊN HỆ</p>
+          <h2>Để lại thông tin quan tâm</h2>
+          <p>Biểu mẫu đang ở chế độ khung; chưa kết nối nơi lưu thông tin.</p>
+        </div>
+        <form id="contact-form">
+          <label>
+            Tên (không bắt buộc)
+            <input name="name" maxlength="100" autocomplete="name">
+          </label>
+          <label>
+            Cách liên hệ
+            <select name="contact_method" required>
+              <option value="">Chọn một cách liên hệ</option>
+              <option value="phone">Điện thoại</option>
+              <option value="zalo">Zalo</option>
+              <option value="email">Email</option>
+            </select>
+          </label>
+          <label>
+            Số điện thoại hoặc thông tin liên hệ
+            <input name="contact_value" maxlength="200" required>
+          </label>
+          <label>
+            Nội dung quan tâm
+            <textarea name="message" rows="4" maxlength="2000" required></textarea>
+          </label>
+          <label class="consent">
+            <input name="consent" type="checkbox" required>
+            Tôi đồng ý được liên hệ về yêu cầu này.
+          </label>
+          <button type="submit">Gửi yêu cầu</button>
+          <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <p>ProLand · Nội dung mẫu chưa phải là thông tin chào bán.</p>
+    </footer>
+  </body>
+</html>

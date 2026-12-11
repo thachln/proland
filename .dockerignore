@@ -1,0 +1,8 @@
+.git
+.env
+.env.*
+target
+docs
+plan
+data/README.md
+**/*.rs.bk
