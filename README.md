@@ -51,10 +51,76 @@ cargo build --release
 
 ```powershell
 docker build -t proland .
-docker run --rm -p 8080:10000 -e PORT=10000 proland
+docker run --rm --name proland-local -p 8080:10000 -e PORT=10000 proland
 ```
 
-Mở `http://localhost:8080`. `Dockerfile` chỉ đóng gói mã ứng dụng, JSON listing và `public/`; tư liệu trong `docs/data-samples/` không được đưa vào image.
+Mở `http://localhost:8080`. Lệnh `docker run` chạy ở foreground; dừng bằng `Ctrl+C`. `Dockerfile` chỉ đóng gói mã ứng dụng, JSON listing và `public/`; tư liệu trong `docs/data-samples/` không được đưa vào image.
+
+### Chạy lại sau khi xóa container hoặc image trong Docker Desktop
+
+Xóa container/image không xóa mã nguồn trong thư mục dự án. Mở PowerShell tại thư mục có `Dockerfile`, đảm bảo Docker Desktop đang chạy, rồi chạy lại:
+
+```powershell
+docker build -t proland .
+docker run --rm --name proland-local -p 8080:10000 -e PORT=10000 proland
+```
+
+Nếu container tên `proland-local` vẫn còn chạy từ lần trước, dừng nó trước bằng `docker stop proland-local`. Không cần tạo volume; bản khung này không lưu dữ liệu bền vững vào Docker volume. `docker build` tự chạy `cargo fmt --check`, 3 Rust unit tests và release build trong builder image.
+
+Để chạy nền thay vì giữ cửa sổ terminal:
+
+```powershell
+docker run -d --name proland-local -p 8080:10000 -e PORT=10000 proland
+docker ps
+docker logs proland-local
+```
+
+Dừng và xóa container nền:
+
+```powershell
+docker stop proland-local
+```
+
+### Kiểm tra ứng dụng đã chạy đúng
+
+Khi container đang chạy, mở `http://localhost:8080` trong trình duyệt. Hoặc mở PowerShell thứ hai và chạy:
+
+```powershell
+curl.exe -i http://localhost:8080/
+curl.exe -i http://localhost:8080/api/properties
+curl.exe -i http://localhost:8080/api/properties/dat-mau-001
+```
+
+Với JSON mẫu hiện có, kết quả mong đợi:
+
+- Trang `/` trả `HTTP/1.1 200 OK` và có trang tiếng Việt “ProLand - Nhà và đất”.
+- `/api/properties` trả `200 OK` và `[]`, vì các JSON mẫu đang ở trạng thái `draft`/`is_sample`.
+- `/api/properties/dat-mau-001` trả `404 Not Found`, vì tin nháp không được công khai.
+- `docker ps` hiển thị `proland-local` khi đang chạy; `docker logs proland-local` có dòng cho biết server lắng nghe ở `0.0.0.0:10000`.
+
+Có thể kiểm tra biểu mẫu mà không gửi dữ liệu thật:
+
+```powershell
+$body = @{
+    contact_method = "phone"
+    contact_value = "test"
+    message = "test"
+    consent = $true
+} | ConvertTo-Json -Compress
+
+try {
+    $response = Invoke-WebRequest -Uri "http://localhost:8080/api/contact" -Method Post -ContentType "application/json" -Body $body -UseBasicParsing -ErrorAction Stop
+    $statusCode = [int]$response.StatusCode
+} catch {
+    $statusCode = [int]$_.Exception.Response.StatusCode
+}
+
+Write-Output "HTTP status: $statusCode"
+```
+
+Kết quả mong đợi hiện tại là `HTTP status: 503` (Service Unavailable). Đây là chủ ý; chưa tích hợp Supabase nên thông tin không được lưu. Biểu mẫu trên trang cũng hiển thị thông báo này. Chỉ dùng dữ liệu thử như trên, không gửi thông tin khách hàng thật. Khi hoàn tất kiểm tra, nhấn `Ctrl+C` hoặc chạy `docker stop proland-local`.
+
+Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` và các dòng ngay phía trên; nếu trang không mở được, kiểm tra `docker ps` và `docker logs proland-local`. Cổng `8080` trên máy phải chưa được chương trình khác sử dụng.
 
 ## Phạm vi khung hiện tại
 
