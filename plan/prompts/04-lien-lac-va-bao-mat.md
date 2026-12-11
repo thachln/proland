@@ -4,6 +4,7 @@
 Hãy nối giao diện bất động sản với API nhận yêu cầu liên lạc và thêm các liên kết liên lạc trực tiếp. Trước khi sửa, đọc code hiện có và thay đổi Git, giữ nguyên phần không liên quan.
 
 Yêu cầu:
+- Mọi nhãn, hướng dẫn, trạng thái và lỗi hiển thị bằng tiếng Việt phải dùng “liên lạc”, không dùng “liên hệ”.
 - Thêm biểu mẫu gửi thông tin tối thiểu tới backend; có trạng thái đang gửi, thành công, lỗi và ngăn gửi lặp do bấm nhiều lần.
 - Cho biết người dùng đồng ý được liên lạc; thêm liên kết tới thông báo quyền riêng tư. Không yêu cầu dữ liệu nhạy cảm.
 - Thêm nút điện thoại (tel:) và chỗ cấu hình riêng cho Zalo, Facebook Messenger, WhatsApp, Viber. Không đoán username/số điện thoại; dùng cấu hình mẫu rõ ràng và chỉ bật nút khi chủ website điền giá trị thật.

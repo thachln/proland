@@ -7,6 +7,7 @@ Yêu cầu:
 - Dùng framework/pattern hiện có; nếu chưa có, ưu tiên Axum và SQLx.
 - Tạo migration có kiểm soát phiên bản cho bảng yêu cầu liên lạc. Chỉ lưu dữ liệu tối thiểu: mã bất động sản (có thể để trống nếu liên lạc chung), tên (không bắt buộc), phương thức/thông tin liên lạc, nội dung ngắn, thời điểm và trạng thái đồng ý được liên lạc.
 - API kiểm tra trường bắt buộc, độ dài và định dạng; giới hạn kích thước request; dùng truy vấn tham số hóa. Trả lỗi thân thiện cho người dùng, không trả SQL, stack trace, host DB hay thông tin bí mật.
+- Nội dung tiếng Việt mà API trả về cho người dùng phải dùng “liên lạc”, không dùng “liên hệ”.
 - Backend Rust lấy DATABASE_URL từ biến môi trường. Tạo .env.example chỉ có giá trị giả; đảm bảo .env và các file secret bị .gitignore. Ứng dụng phải đọc PORT từ môi trường và bind 0.0.0.0 để có thể chạy trong Render hoặc máy chủ tự thuê.
 - Không đặt service_role key, mật khẩu DB hoặc DATABASE_URL vào JavaScript, HTML, JSON công khai, biến môi trường build front-end hay mã nguồn. Không yêu cầu tôi gửi key thật.
 - Nêu cách tạo project Supabase, lấy chuỗi kết nối một cách an toàn, cấu hình secret trên máy cá nhân và trên hosting. Bật RLS và giải thích rõ API server là đường ghi duy nhất; không cấp quyền ghi anon trực tiếp. Rust kết nối PostgreSQL trực tiếp nên không cần nhúng Supabase service_role key.

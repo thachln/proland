@@ -135,7 +135,7 @@ async fn submit_contact(Json(request): Json<ContactRequest>) -> impl IntoRespons
         return (
             StatusCode::BAD_REQUEST,
             Json(ApiMessage {
-                message: "Vui lòng kiểm tra các trường bắt buộc và xác nhận đồng ý được liên hệ.",
+                message: "Vui lòng kiểm tra các trường bắt buộc và xác nhận đồng ý để ProLand liên lạc với bạn.",
             }),
         );
     }

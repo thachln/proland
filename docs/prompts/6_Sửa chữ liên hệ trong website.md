@@ -1,0 +1,1 @@
+Trang web vẫn còn dùng chữ "liên hệ". Hãy thay chữ "liên lạc" cho đúng đơn. Hãy phân tích nguyên nhân vì sao dùng dữ "liên hệ" dù trước đó tôi có yêu cầu cập nhật tài liệu kế hoạch rồi. Hãy cho biết cần phải sửa prompts nào để lần sau bạn sinh ra web dùng đúng chữ "liên lạc" thay cho "liên hệ".

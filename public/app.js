@@ -12,7 +12,7 @@ function makeElement(tag, className, text) {
 }
 
 function formatPrice(price) {
-  if (price === null || price === undefined) return "Liên hệ để biết giá";
+  if (price === null || price === undefined) return "Liên lạc để biết giá";
   return new Intl.NumberFormat("vi-VN").format(price) + " đ";
 }
 

@@ -14,6 +14,8 @@ Tài liệu này dành cho người mới lập trình. Hãy làm từng giai đ
 
 Đây là phương án để trải nghiệm Rust mà vẫn giữ phần nội dung dễ sửa. Nếu ưu tiên ra mắt nhanh hơn là học Rust, có thể thay backend Rust bằng một dịch vụ backend được quản lý; không nên trộn nhiều lựa chọn trong lần làm đầu.
 
+**Quy ước nội dung:** mọi chữ tiếng Việt hiển thị cho người dùng phải dùng “liên lạc”, không dùng “liên hệ” (bao gồm tiêu đề, biểu mẫu, thông báo, giá và lỗi API). Giữ nguyên tên trường, mã định danh và thuật ngữ kỹ thuật cần thiết; sau khi sửa giao diện, tìm lại trong mã nguồn để xác nhận không còn cách viết cũ ở nội dung hiển thị.
+
 ## 2. Cần chuẩn bị trước
 
 1. Tạo một bản sao lưu ảnh và thông tin gốc; không dùng bản duy nhất để chỉnh sửa.
