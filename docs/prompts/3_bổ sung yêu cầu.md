@@ -1,0 +1,1 @@
+Hãy đề xuất và chỉnh sửa tài liệu kế hoạch và hướng dẫn chi tiết để triển khai sản phẩm lên Internet với nhà cung cấp dịch vụ nào đó miễn phí, dễ triển khai. Chú ý cách làm sản phẩm vẫn đảm bảo tổng quát để có thể đóng gói triển khai lên máy chủ tự thuê. Trong đó phần database để ghi nhận phản hồi của người dung sẽ dùng https://supabase.com.

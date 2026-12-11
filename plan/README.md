@@ -1,13 +1,15 @@
 # Kế hoạch làm website giới thiệu bất động sản
 
-Tài liệu này dành cho người mới lập trình. Hãy làm từng giai đoạn, chạy thử sau mỗi giai đoạn và lưu lại thay đổi trước khi chuyển tiếp. Các prompt mẫu để giao việc cho AI nằm trong thư mục `plan/prompts/`.
+Tài liệu này dành cho người mới lập trình. Hãy làm từng giai đoạn, chạy thử sau mỗi giai đoạn và lưu lại thay đổi trước khi chuyển tiếp. Các prompt mẫu để giao việc cho AI nằm trong thư mục `plan/prompts/`. Hướng dẫn triển khai từng bước lên Internet và các giới hạn của gói miễn phí nằm ở [06-trien-khai-render-supabase.md](06-trien-khai-render-supabase.md).
 
 ## 1. Đề xuất cách làm
 
 - **Dữ liệu bất động sản:** lưu thành các tệp JSON và ảnh trong dự án. Không cần nhập danh sách bất động sản vào cơ sở dữ liệu.
 - **Front-end:** giao diện web hiển thị danh sách, trang chi tiết, ảnh và các nút liên lạc.
-- **Back-end:** Rust với Axum cung cấp trang web/tệp tĩnh và API nhận yêu cầu liên lạc.
-- **Cơ sở dữ liệu:** Supabase PostgreSQL để lưu khách hàng gửi biểu mẫu. Rust dùng SQLx kết nối trực tiếp với PostgreSQL.
+- **Back-end:** Rust với Axum cung cấp trang web/tệp tĩnh và API nhận yêu cầu liên lạc. Ứng dụng đọc `PORT` từ môi trường và lắng nghe trên `0.0.0.0` để chạy được trên nhiều dịch vụ.
+- **Cơ sở dữ liệu:** Supabase PostgreSQL để lưu khách hàng gửi biểu mẫu. Rust dùng SQLx và biến môi trường `DATABASE_URL` kết nối PostgreSQL.
+- **Triển khai đề xuất:** Render Free Web Service, nối với GitHub để tự build/deploy từ Dockerfile. Đây là lựa chọn miễn phí để thử nghiệm/MVP, không phải cam kết vận hành kinh doanh liên tục. Xem giới hạn và hướng dẫn tại [06-trien-khai-render-supabase.md](06-trien-khai-render-supabase.md).
+- **Khả năng tự host:** đóng gói ứng dụng bằng Docker, cấu hình qua biến môi trường chuẩn và giữ PostgreSQL là dịch vụ độc lập. Có thể chạy cùng image trên máy chủ tự thuê hoặc đổi `DATABASE_URL` sang PostgreSQL tự quản lý mà không phụ thuộc API riêng của Render.
 - **Thông tin bí mật:** chỉ đặt chuỗi kết nối trong biến môi trường của máy chủ. Không đưa key hoặc chuỗi kết nối vào JavaScript, HTML, JSON công khai, Git hay ảnh chụp màn hình.
 
 Đây là phương án để trải nghiệm Rust mà vẫn giữ phần nội dung dễ sửa. Nếu ưu tiên ra mắt nhanh hơn là học Rust, có thể thay backend Rust bằng một dịch vụ backend được quản lý; không nên trộn nhiều lựa chọn trong lần làm đầu.
@@ -21,7 +23,7 @@ Tài liệu này dành cho người mới lập trình. Hãy làm từng giai đ
    - Điểm nổi bật và thông tin nào được phép công khai.
    - Tên các ảnh, ảnh bìa và thứ tự hiển thị.
 3. Chọn thông tin liên lạc sẽ công khai: số điện thoại, Zalo, Facebook Messenger, WhatsApp, Viber.
-4. Chọn tên miền và nơi triển khai. Đưa nhà cung cấp lên bước sau khi ứng dụng chạy được trên máy cá nhân.
+4. Chạy ứng dụng được trên máy cá nhân trước. Khi sẵn sàng đưa lên Internet, dùng tên miền `onrender.com` miễn phí trước; tên miền riêng phải mua riêng.
 5. Tạo tài khoản Supabase khi sẵn sàng làm phần lưu yêu cầu liên lạc. Bật xác thực nhiều lớp cho tài khoản quản trị.
 
 Không đưa giấy tờ tùy thân, số điện thoại của chủ nhà, tọa độ/chỉ dẫn riêng hoặc dữ liệu cá nhân chưa được phép công bố vào nội dung công khai.
@@ -111,11 +113,13 @@ Thống nhất định dạng trước khi nhập nhiều tin. Dùng mã tin kh�
 ### Giai đoạn 5 — Kiểm thử, triển khai và vận hành
 
 - Kiểm tra dữ liệu thiếu/sai, ảnh hỏng, trang không tìm thấy, màn hình nhỏ, gửi biểu mẫu nhiều lần và lỗi kết nối DB.
-- Triển khai ứng dụng Rust lên dịch vụ hỗ trợ chạy backend; cấu hình biến môi trường bí mật ở nơi triển khai, dùng HTTPS và tên miền riêng.
-- Thiết lập sao lưu/khôi phục phù hợp, giới hạn quyền truy cập Supabase và kiểm tra log không chứa thông tin nhạy cảm.
+- Đóng gói ứng dụng trong Docker và kiểm tra container tại máy cá nhân. Triển khai lên Render Free theo [hướng dẫn triển khai](06-trien-khai-render-supabase.md); cấu hình biến môi trường bí mật trên dashboard, không ghi vào Dockerfile.
+- Dùng HTTPS do Render cấp tự động. Tên miền `onrender.com` miễn phí; tên miền riêng không miễn phí.
+- Hiểu giới hạn trước khi công khai: Render Free có thể ngủ sau 15 phút không có truy cập và mất khoảng một phút để thức; Supabase Free có thể tạm dừng project sau một tuần không hoạt động. Không xem hai dịch vụ Free là nơi lưu trữ có SLA hoặc sao lưu đảm bảo.
+- Có quy trình xuất/sao lưu PostgreSQL và kiểm tra khôi phục. Gói Supabase Free không bao gồm sao lưu hằng ngày như Pro; giữ bản sao dữ liệu khách hàng an toàn, hạn chế quyền truy cập và kiểm tra log không chứa thông tin nhạy cảm.
 - Sau khi phát hành, kiểm tra trang và gửi thử một yêu cầu thật có nội dung nhận biết là thử nghiệm rồi xóa theo quy trình.
 
-**Hoàn tất khi:** website dùng HTTPS, nội dung đúng, các kênh liên lạc trỏ tới đúng tài khoản, dữ liệu thử được lưu và không có bí mật trong mã nguồn công khai.
+**Hoàn tất khi:** website dùng HTTPS, nội dung đúng, các kênh liên lạc trỏ tới đúng tài khoản, dữ liệu thử được lưu và không có bí mật trong mã nguồn công khai. Chủ website đã biết cách ứng phó khi dịch vụ Free ngủ/tạm dừng và có bản sao dữ liệu.
 
 ## 5. Quy tắc bảo vệ key và dữ liệu
 
@@ -149,3 +153,9 @@ Thống nhất định dạng trước khi nhập nhiều tin. Dùng mã tin kh�
 ## 8. Cách dùng prompt
 
 Mở prompt theo thứ tự trong `plan/prompts/`. Dán từng prompt vào công cụ AI đang hỗ trợ làm việc với thư mục dự án. Đừng giao toàn bộ website trong một lần: yêu cầu AI nêu file dự định sửa, thực hiện một giai đoạn, chạy kiểm tra và báo cáo file/lệnh/kết quả. Không cung cấp bí mật thật cho AI.
+
+## 9. Lựa chọn triển khai miễn phí
+
+Render Free Web Service là lựa chọn đề xuất cho lần triển khai đầu: có thể kết nối kho GitHub, build Dockerfile và phục vụ cả trang web lẫn API từ cùng một dịch vụ. Supabase Free lưu dữ liệu biểu mẫu. Cách này tránh cần một dịch vụ hosting cho giao diện và dịch vụ thứ hai cho API.
+
+Đây là phương án để học, thử nghiệm và giới thiệu MVP; Render nêu rõ Free instance không dành cho production. Dịch vụ có thể ngủ khi không có truy cập và Supabase có thể tạm dừng project không hoạt động. Nếu cần website sẵn sàng ổn định để nhận khách hàng liên tục, dự trù chi phí cho gói trả phí hoặc máy chủ tự thuê. Các giới hạn và hướng dẫn thao tác được ghi trong [06-trien-khai-render-supabase.md](06-trien-khai-render-supabase.md).
