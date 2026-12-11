@@ -1,0 +1,1 @@
+Hãy phân tích dữ liệu mẫu của một lô đất và một căn nhà trong thư mục "docs\data-samples". Từ đó hãy đề xuất lại kế hoạch nếu cần, chuẩn bị lại thư mục dữ liệu cho phù hợp, làm file json mẫu với dữ liệu giả (để tôi nhập thông tin chính xác sau)

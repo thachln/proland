@@ -30,49 +30,33 @@ Không đưa giấy tờ tùy thân, số điện thoại của chủ nhà, tọ
 
 ## 3. Cấu trúc dữ liệu khởi đầu
 
-Đề nghị dùng cấu trúc đơn giản sau; AI có thể điều chỉnh sau khi kiểm tra dự án:
+Đã xem các mẫu trong `docs/data-samples`: chúng trộn ảnh giới thiệu/vị trí với giấy tờ nhà đất, sơ đồ thửa, ảnh chụp bản đồ và ghi chú giao dịch. Một số ảnh/tài liệu có thể để lộ thông tin chủ sở hữu, tọa độ hoặc tình trạng pháp lý/tài chính. Vì vậy không dùng trực tiếp thư mục mẫu làm dữ liệu website và không chép số liệu thật từ đó vào JSON. Xem [data/README.md](../data/README.md) để biết phân tích, cấu trúc và cách nhập tin.
+
+Giữ tài liệu nguồn ở ngoài thư mục public; chỉ đưa ảnh đã được phép công khai và đã kiểm tra thông tin định vị vào `public/images/`. JSON mẫu trong `data/properties/` dùng giá trị giả, `is_sample: true` và `status: "draft"`; giao diện công khai phải bỏ qua tin nháp và tin mẫu.
 
 ```text
 proland/
   data/
+    README.md
     properties/
-      nha-pho-001.json
-      dat-nen-002.json
+      dat-mau-001.json
+      nha-mau-001.json
   public/
     images/
-      nha-pho-001/
-        cover.webp
-        phong-khach.webp
-      dat-nen-002/
-        cover.webp
+      README.md
+      dat-mau-001/
+      nha-mau-001/
+  docs/
+    data-samples/  # Tư liệu nguồn riêng tư; không commit/đưa vào website
   src/
   migrations/
   .env.example
   .gitignore
 ```
 
-Mỗi JSON là một tin. Ví dụ:
+Mỗi JSON là một tin với mã duy nhất. `land_area_m2` là diện tích thửa đất; nhà ở có thể thêm `house_details` như số tầng/phòng và tổng diện tích sàn. Dùng `price_vnd: null` nếu chưa muốn hiển thị giá. `location.public_label` là khu vực được phép công khai; không dùng địa chỉ/tọa độ chính xác nếu chưa được duyệt. `legal_summary` chỉ chứa thông tin đã đối chiếu và được phép công khai. Xem hai JSON mẫu trong `data/properties/` để biết hình dạng đầy đủ.
 
-```json
-{
-  "id": "nha-pho-001",
-  "title": "Nhà phố gần trung tâm",
-  "type": "house",
-  "status": "available",
-  "price": 3200000000,
-  "currency": "VND",
-  "area_m2": 72,
-  "location": "Quận ..., TP. ...",
-  "description": "Mô tả đã được chủ sở hữu cho phép công khai.",
-  "features": ["Đường ô tô", "Gần trường học"],
-  "images": [
-    { "src": "/images/nha-pho-001/cover.webp", "alt": "Mặt tiền căn nhà", "cover": true },
-    { "src": "/images/nha-pho-001/phong-khach.webp", "alt": "Phòng khách", "cover": false }
-  ]
-}
-```
-
-Thống nhất định dạng trước khi nhập nhiều tin. Dùng mã tin không dấu, duy nhất; tên tệp ảnh không dấu, ngắn gọn; ảnh bìa có kích thước hợp lý và định dạng WebP/JPEG. Không đưa đường dẫn máy tính cá nhân vào JSON. Kiểm tra quyền sử dụng ảnh và nội dung trước khi công khai.
+Trạng thái tin: `draft` (không công khai), `available`, `reserved`, `sold`. Dùng mã tin và tên tệp ảnh không dấu, ngắn gọn; chỉ thêm ảnh vào `public/images/<id>/` sau khi kiểm tra quyền sử dụng và loại bỏ metadata/văn bản định vị không định đăng. Không đưa đường dẫn máy tính cá nhân, giấy chứng nhận, giấy tờ tùy thân, sơ đồ có thông tin riêng hoặc ảnh chụp lịch sử vay/thế chấp vào JSON hay thư mục public.
 
 ## 4. Lộ trình thực hiện
 
@@ -86,11 +70,12 @@ Thống nhất định dạng trước khi nhập nhiều tin. Dùng mã tin kh�
 
 ### Giai đoạn 2 — Chuẩn bị dữ liệu và giao diện
 
-- Thêm 1–2 bất động sản mẫu bằng JSON và ảnh đã được phép dùng.
+- Dùng hai JSON giả có sẵn trong `data/properties/` làm mẫu cấu trúc; thay bằng thông tin đã xác minh trước khi đăng. Tin `draft` hoặc `is_sample: true` không được xuất hiện trên website công khai.
+- Chỉ thêm ảnh quảng cáo đã được cho phép và kiểm tra; không dùng giấy tờ pháp lý, ảnh có tọa độ/địa chỉ nhúng hoặc ảnh bản đồ nội bộ làm ảnh listing.
 - Xây danh sách, trang chi tiết, lọc cơ bản và trạng thái còn bán/đã bán.
 - Làm giao diện dùng được trên điện thoại; mô tả ảnh có văn bản thay thế.
 
-**Hoàn tất khi:** có thể thêm một tin mới bằng cách thêm JSON/ảnh, không cần sửa cơ sở dữ liệu hay mã nguồn giao diện.
+**Hoàn tất khi:** có thể thêm một tin mới bằng cách thêm JSON/ảnh đã duyệt, không cần sửa cơ sở dữ liệu hay mã nguồn giao diện; tin nháp/mẫu không bị công khai.
 
 ### Giai đoạn 3 — Nhận yêu cầu liên lạc và lưu PostgreSQL
 

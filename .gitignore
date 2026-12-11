@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local source material may contain property, identity, and location details.
+docs/data-samples/
