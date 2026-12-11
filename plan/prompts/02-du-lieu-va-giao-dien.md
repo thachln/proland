@@ -10,5 +10,5 @@ Yêu cầu:
 4. Giao diện tiếng Việt, dễ đọc trên điện thoại, có văn bản thay thế cho ảnh và thông báo khi dữ liệu rỗng hoặc sai.
 5. Thêm một hoặc hai dữ liệu minh họa không chứa thông tin cá nhân thật; ghi rõ cách thêm tin mới bằng JSON và ảnh.
 
-Hãy dùng pattern/dependency đang có, chỉ thêm dependency nếu thật sự cần. Đưa ra kế hoạch ngắn rồi thực hiện; chạy formatter, test hoặc build phù hợp. Không tự tạo URL liên hệ giả như thể đó là tài khoản thật. Kết thúc bằng hướng dẫn tôi tự thêm tin và báo cáo kết quả kiểm tra.
+Hãy dùng pattern/dependency đang có, chỉ thêm dependency nếu thật sự cần. Đưa ra kế hoạch ngắn rồi thực hiện; chạy formatter, test hoặc build phù hợp. Không tự tạo URL liên lạc giả như thể đó là tài khoản thật. Kết thúc bằng hướng dẫn tôi tự thêm tin và báo cáo kết quả kiểm tra.
 ```

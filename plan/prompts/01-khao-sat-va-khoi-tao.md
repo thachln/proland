@@ -6,7 +6,7 @@ Tôi là người mới học lập trình và muốn làm website giới thiệ
 Trước tiên, chỉ khảo sát README, cấu trúc tệp, trạng thái Git và công cụ đã cài; không ghi đè hoặc xóa thay đổi có sẵn. Đề xuất cấu trúc MVP gồm:
 - Front-end hiển thị danh sách và chi tiết bất động sản.
 - Nội dung bất động sản đọc từ các tệp JSON và ảnh trong thư mục, không cần CSDL cho danh sách tin.
-- Backend Rust (ưu tiên Axum) nhận biểu mẫu liên hệ; PostgreSQL/Supabase sẽ làm ở giai đoạn riêng.
+- Backend Rust (ưu tiên Axum) nhận biểu mẫu liên lạc; PostgreSQL/Supabase sẽ làm ở giai đoạn riêng.
 
 Hãy giải thích ngắn gọn lựa chọn công nghệ bằng tiếng Việt, liệt kê file dự định tạo/sửa và các lệnh cần cài/chạy. Sau khi xác định được cách phù hợp với dự án hiện tại, hãy tạo khung tối thiểu, hướng dẫn chạy trên máy cá nhân và chạy kiểm tra/build.
 

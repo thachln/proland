@@ -1,11 +1,11 @@
 # Prompt 03 — Backend Rust và Supabase PostgreSQL
 
 ```text
-Hãy thêm API backend Rust để lưu yêu cầu liên hệ của khách vào Supabase PostgreSQL. Trước khi sửa, đọc hướng dẫn dự án, cấu trúc hiện tại và trạng thái Git; không ghi đè thay đổi có sẵn.
+Hãy thêm API backend Rust để lưu yêu cầu liên lạc của khách vào Supabase PostgreSQL. Trước khi sửa, đọc hướng dẫn dự án, cấu trúc hiện tại và trạng thái Git; không ghi đè thay đổi có sẵn.
 
 Yêu cầu:
 - Dùng framework/pattern hiện có; nếu chưa có, ưu tiên Axum và SQLx.
-- Tạo migration có kiểm soát phiên bản cho bảng yêu cầu liên hệ. Chỉ lưu dữ liệu tối thiểu: mã bất động sản (có thể để trống nếu liên hệ chung), tên (không bắt buộc), phương thức/thông tin liên hệ, nội dung ngắn, thời điểm và trạng thái đồng ý được liên hệ.
+- Tạo migration có kiểm soát phiên bản cho bảng yêu cầu liên lạc. Chỉ lưu dữ liệu tối thiểu: mã bất động sản (có thể để trống nếu liên lạc chung), tên (không bắt buộc), phương thức/thông tin liên lạc, nội dung ngắn, thời điểm và trạng thái đồng ý được liên lạc.
 - API kiểm tra trường bắt buộc, độ dài và định dạng; giới hạn kích thước request; dùng truy vấn tham số hóa. Trả lỗi thân thiện cho người dùng, không trả SQL, stack trace, host DB hay thông tin bí mật.
 - Backend Rust lấy DATABASE_URL từ biến môi trường. Tạo .env.example chỉ có giá trị giả; đảm bảo .env và các file secret bị .gitignore.
 - Không đặt service_role key, mật khẩu DB hoặc DATABASE_URL vào JavaScript, HTML, JSON công khai, biến môi trường build front-end hay mã nguồn. Không yêu cầu tôi gửi key thật.
