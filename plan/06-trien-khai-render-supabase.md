@@ -2,7 +2,7 @@
 
 Hướng dẫn này dùng **Render Free Web Service** để chạy website Rust và **Supabase Free** làm PostgreSQL. Phù hợp để học, thử nghiệm và giới thiệu MVP; không đảm bảo website luôn sẵn sàng cho hoạt động kinh doanh. Các gói miễn phí và giới hạn có thể thay đổi, hãy kiểm tra trang chính thức trước khi đăng ký.
 
-**Kiểm tra thông tin nhà cung cấp:** 11-12-2026.
+**Kiểm tra thông tin nhà cung cấp:** 14-12-2026.
 
 ## 1. Sơ đồ hoạt động
 
@@ -55,13 +55,68 @@ Render có thể build trực tiếp từ Dockerfile trong GitHub. Nếu chưa c
 
 1. Tạo tài khoản Supabase và project mới. Bật xác thực nhiều lớp cho tài khoản.
 2. Chọn region phù hợp gần khách truy cập và dịch vụ web nếu có thể; region database khó thay đổi sau này.
-3. Lưu mật khẩu database trong password manager. Không đưa mật khẩu vào prompt, GitHub, mã frontend, ảnh chụp màn hình hoặc log.
-4. Chạy migration đã kiểm tra để tạo bảng yêu cầu liên lạc. Chỉ đưa dữ liệu cần thiết vào bảng.
-5. Tạo credential riêng cho ứng dụng chạy web với quyền tối thiểu cần thiết. Không chạy ứng dụng bằng credential chủ sở hữu database hoặc credential migration. Rà soát quyền và RLS theo mục bảo mật trong [README kế hoạch](README.md).
-6. Trong Supabase, mở phần kết nối database và lấy URI PostgreSQL phù hợp cho ứng dụng backend. Với nhà cung cấp hosting có thể không hỗ trợ kết nối IPv6 trực tiếp, dùng **Session pooler** của Supabase; kiểm tra loại pooler và yêu cầu kết nối trong tài liệu hiện tại. Không tự sửa định dạng URI theo phỏng đoán.
-7. Chỉ dùng credential runtime trong `DATABASE_URL` của ứng dụng. Chạy migration bằng credential riêng, có quyền migration cao hơn, chỉ trong một thao tác triển khai được kiểm soát. Không tự động chạy migration có quyền cao mỗi lần web server khởi động.
+3. Lưu mật khẩu database trong password manager. Không đưa mật khẩu vào prompt, GitHub, mã frontend, ảnh chụp màn hình hoặc log. Khi tạo URI, lấy giá trị từ Supabase **Connect**; percent-encode ký tự dành riêng trong password theo hướng dẫn Supabase, không tự sửa host/port/username.
+4. Tạo vai trò runtime không phải chủ sở hữu bảng, sau đó chạy migration đã kiểm tra để tạo bảng yêu cầu liên lạc. Xem SQL và thứ tự trong mục 4.1.
+5. Trong Supabase, mở **Connect** và lấy URI PostgreSQL phù hợp cho ứng dụng backend. Backend bền vững có thể dùng direct connection nếu môi trường hỗ trợ IPv6; nếu chỉ có IPv4, tài liệu Supabase chỉ định shared pooler ở **Session mode**. Chọn kiểu kết nối trong Dashboard và dùng nguyên URI/user mà Dashboard cấp; không tự đoán hoặc sửa URI.
+6. Chỉ dùng credential runtime trong `DATABASE_URL` của ứng dụng. Dùng credential migration riêng, quyền cao hơn, chỉ khi áp dụng migration; không đặt credential đó trong Render hoặc chạy web server bằng nó.
 
 Tham khảo hướng dẫn kết nối chính thức: [Supabase — Connecting to Postgres](https://supabase.com/docs/guides/database/connecting-to-postgres).
+
+### 4.1 Tạo vai trò runtime và bật quyền tối thiểu
+
+Thực hiện lần đầu trên project phát triển trước. Các lệnh sau là thao tác quản trị; **không chạy chúng trên production nếu chưa rà soát và được chủ sở hữu project cho phép**. Migration trong `migrations/` tạo bảng, bật `ENABLE` và `FORCE ROW LEVEL SECURITY`, thu hồi quyền trực tiếp của `PUBLIC`, `anon`, `authenticated`, `service_role`, rồi chỉ cấp `INSERT` cho `proland_runtime`. Policy chỉ cho phép hàng có `consent = true`. API không có endpoint đọc/xóa yêu cầu và runtime không được cấp quyền `SELECT`.
+
+1. Tạo `proland_runtime` bằng Supabase Database Roles hoặc SQL Editor với vai trò quản trị. Nếu dùng SQL, tạo role không có quyền đặc biệt:
+
+   ```sql
+   CREATE ROLE proland_runtime
+     LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+   GRANT CONNECT ON DATABASE postgres TO proland_runtime;
+   ALTER ROLE proland_runtime PASSWORD '<random-generated-password>';
+   ```
+
+   Thay placeholder bằng mật khẩu ngẫu nhiên dài ngay trong công cụ quản trị. Câu lệnh có thể nằm trong query history/audit log; không đưa câu lệnh chứa mật khẩu vào Git, ảnh chụp hoặc chat, và xoay mật khẩu nếu bị lộ. Lưu credential trong password manager. Nếu role đã tồn tại, kiểm tra thuộc tính trước khi chỉnh; không tạo role trùng hay cấp membership vào role đặc quyền.
+2. Áp dụng migration `migrations/20261214000000_create_contact_requests.sql` bằng SQLx CLI và credential migration trên project phát triển; không dán migration trực tiếp vào SQL Editor nếu sau này muốn SQLx CLI quản lý lịch sử migration. Policy yêu cầu `proland_runtime` đã tồn tại trước đó. Cài CLI theo [hướng dẫn SQLx CLI](https://github.com/launchbadge/sqlx/tree/main/sqlx-cli); ví dụ chỉ bật PostgreSQL và Rustls:
+
+   ```powershell
+   cargo install sqlx-cli --no-default-features --features postgres,rustls
+   ```
+
+   Giữ `DATABASE_URL` runtime trong `.env`. Đặt URI migration riêng trong tệp cục bộ `.env.migrate` (được `.gitignore` loại trừ nhờ mẫu `.env.*`), rồi chỉ nạp nó vào môi trường của tiến trình migration:
+
+   ```powershell
+   $line = Get-Content .env.migrate | Where-Object { $_ -match '^DATABASE_URL=' } | Select-Object -First 1
+   $env:DATABASE_URL = $line.Substring('DATABASE_URL='.Length)
+   try {
+       sqlx migrate run
+   } finally {
+       Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+       Remove-Variable line -ErrorAction SilentlyContinue
+   }
+   ```
+
+   Dùng direct connection được cấp trong Supabase **Connect** cho migration nếu môi trường của bạn truy cập được; không đưa migration URI vào Render. Tạo `.env.migrate` thủ công và không commit/chia sẻ file này.
+3. Migration có thể cần quyền `CREATE` trong schema, tạo bảng/sequence/policy và thu hồi quyền mặc định. Đây là quyền cao hơn quyền website; không cấp các quyền đó cho runtime. Bảng phải thuộc migration/owner role, không thuộc `proland_runtime`.
+4. Kiểm tra bằng kết nối thực tế dùng credential runtime (không chạy truy vấn chỉ dưới vai trò `postgres` rồi suy luận RLS):
+
+   ```sql
+   SELECT current_user,
+          r.rolsuper,
+          r.rolbypassrls,
+          t.relrowsecurity,
+          t.relforcerowsecurity,
+          pg_get_userbyid(t.relowner) AS table_owner,
+          has_table_privilege(current_user, t.oid, 'INSERT') AS can_insert,
+          has_table_privilege(current_user, t.oid, 'SELECT') AS can_select
+   FROM pg_roles AS r
+   JOIN pg_class AS t
+     ON t.oid = 'public.contact_requests'::regclass
+   WHERE r.rolname = current_user;
+   ```
+
+   Kết quả mong muốn: `current_user` là runtime role; `rolsuper` và `rolbypassrls` là false; hai cột RLS là true; `table_owner` khác runtime role; `can_insert` true và `can_select` false. Xác nhận policy `contact_requests_api_insert` có trong `pg_policies`. Nếu kết quả khác, dừng triển khai và sửa grant/policy trước.
+
+`FORCE ROW LEVEL SECURITY` không ép superuser hoặc role có `BYPASSRLS` tuân theo RLS; bảng do chính vai trò runtime sở hữu cũng không đáp ứng mô hình tách quyền. Vì vậy không dùng `postgres`, owner, `service_role` hay credential migration khi chạy web. Supabase `service_role` key không cần cho kết nối Rust PostgreSQL và không được đưa vào ứng dụng.
 
 ## 5. Tạo dịch vụ web trên Render
 
@@ -71,12 +126,12 @@ Tên nút trên dashboard có thể thay đổi. Thực hiện trên trình duy�
 2. Chọn **New → Web Service**, sau đó chọn kho mã nguồn website.
 3. Chọn cấu hình build **Docker** và Dockerfile ở thư mục gốc. Chọn region gần Supabase nếu dịch vụ cho phép.
 4. Chọn instance **Free** để thử nghiệm. Đặt tên dịch vụ dễ nhận diện.
-5. Trong phần **Environment**, thêm `DATABASE_URL` và các cấu hình backend cần thiết. Dán giá trị trực tiếp vào ô secret của Render; không đưa vào chat hoặc commit. Không khai báo `DATABASE_URL` thành biến frontend như `VITE_*` hay `NEXT_PUBLIC_*`.
+5. Trong phần **Environment**, thêm `DATABASE_URL` bằng URI runtime role vừa kiểm tra. Dán giá trị trực tiếp vào ô secret của Render; không đưa vào chat hoặc commit. Không khai báo `DATABASE_URL` thành biến frontend như `VITE_*` hay `NEXT_PUBLIC_*`. Không thêm URI migration hoặc password chủ sở hữu.
 6. Nếu ứng dụng có health endpoint, đặt health check path chính xác, ví dụ `/healthz`. Endpoint này chỉ nên báo tình trạng ứng dụng, không trả credential, thông tin database hoặc dữ liệu khách.
 7. Bắt đầu deploy. Theo dõi build/deploy logs để phát hiện lỗi; kiểm tra log trước khi chia sẻ để đảm bảo không có secret hoặc dữ liệu khách hàng.
 8. Khi deploy thành công, mở URL `onrender.com` mà Render cấp. Render cung cấp HTTPS cho địa chỉ này.
 
-Nếu ứng dụng không khởi động, kiểm tra theo thứ tự: lỗi build/Dockerfile; ứng dụng có bind `0.0.0.0:$PORT`; tên biến môi trường có đúng; credential/SSL/loại pooler và khả năng kết nối Supabase; migration đã được áp dụng. Không in giá trị `DATABASE_URL` ra terminal hay log để dò lỗi.
+Nếu ứng dụng không khởi động hoặc không lưu được yêu cầu, kiểm tra theo thứ tự: lỗi build/Dockerfile; ứng dụng có bind `0.0.0.0:$PORT`; `DATABASE_URL` có đúng tên và được đặt trong Environment của service; migration đã được áp dụng; role runtime, SSL, kiểu pooler và kết nối. Không in giá trị `DATABASE_URL` ra terminal hay log để dò lỗi. Khi Render không hỗ trợ IPv6, chọn Session mode trong Supabase **Connect** và sao chép chính URI được cấp; nếu vẫn không kết nối, kiểm tra yêu cầu mạng/credential trong tài liệu Supabase thay vì đoán sửa URI.
 
 Hướng dẫn tạo dịch vụ: [Render — Your First Deploy](https://render.com/docs/your-first-deploy) và [Docker on Render](https://render.com/docs/docker).
 
@@ -85,7 +140,8 @@ Hướng dẫn tạo dịch vụ: [Render — Your First Deploy](https://render.
 - Mở website bằng cửa sổ riêng tư và điện thoại; xác nhận trang, JSON và ảnh tải đúng.
 - Kiểm tra nút điện thoại/nhắn tin trỏ đến tài khoản thật đã được xác nhận.
 - Gửi một biểu mẫu thử có đánh dấu là dữ liệu thử nghiệm. Xác nhận bản ghi xuất hiện trong bảng Supabase, sau đó xóa bản ghi thử.
-- Thử dữ liệu thiếu/sai và bấm gửi nhiều lần; giao diện phải báo lỗi phù hợp, không hiển thị stack trace hoặc lỗi SQL.
+- Thử dữ liệu thiếu/sai và bấm gửi nhiều lần; API phải báo lỗi phù hợp, không hiển thị stack trace, SQL hay thông tin kết nối. Không gửi dữ liệu khách thật khi kiểm thử.
+- Nếu không cấu hình `DATABASE_URL`, listing vẫn chạy nhưng API biểu mẫu trả `503` và không báo lưu thành công. Nếu DB/migration/credential hợp lệ, API trả `201` sau khi lưu.
 - Kiểm tra sau khi dịch vụ đã ngủ: lần tải đầu có thể chậm. Đây là giới hạn gói Free, không nhất thiết là lỗi ứng dụng.
 - Kiểm tra Supabase và Render dashboards định kỳ để biết project/service có bị tạm dừng hoặc chạm hạn mức không.
 - Có quy trình xử lý yêu cầu xóa dữ liệu khách và sao lưu database. Không giả định dữ liệu trên gói Free tự có bản sao lưu phù hợp.

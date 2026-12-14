@@ -1,7 +1,10 @@
-use std::{collections::HashMap, env, error::Error, fs, net::SocketAddr, path::Path, sync::Arc};
+use std::{
+    collections::HashMap, env, error::Error, fs, io, net::SocketAddr, path::Path, sync::Arc,
+    time::Duration,
+};
 
 use axum::{
-    extract::{DefaultBodyLimit, Path as AxumPath, State},
+    extract::{rejection::JsonRejection, DefaultBodyLimit, Path as AxumPath, State},
     http::{header::HeaderValue, HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post},
@@ -9,6 +12,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::{postgres::PgPoolOptions, PgPool};
 use tokio::net::TcpListener;
 use tower_http::services::ServeDir;
 
@@ -16,6 +20,7 @@ use tower_http::services::ServeDir;
 struct AppState {
     properties: Arc<Vec<Property>>,
     has_data_issues: bool,
+    contact_pool: Option<PgPool>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -127,13 +132,7 @@ impl Property {
     }
 
     fn is_valid(&self, images_directory: &Path) -> bool {
-        let valid_id = !self.id.is_empty()
-            && self.id.split('-').all(|part| {
-                !part.is_empty()
-                    && part
-                        .chars()
-                        .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit())
-            });
+        let valid_id = is_valid_property_id(&self.id);
         let valid_images = self.images.iter().all(|image| {
             let prefix = format!("/images/{}/", self.id);
             let relative_path = image.src.strip_prefix(&prefix).unwrap_or_default();
@@ -176,8 +175,176 @@ impl Property {
     }
 }
 
+fn is_valid_property_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.split('-').all(|part| {
+            !part.is_empty()
+                && part
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+        })
+}
+
+fn character_count(value: &str) -> usize {
+    value.chars().count()
+}
+
+fn valid_phone(value: &str) -> bool {
+    let mut characters = value.chars().peekable();
+    if characters.peek() == Some(&'+') {
+        characters.next();
+    }
+
+    let mut digit_count = 0;
+    for character in characters {
+        if character.is_ascii_digit() {
+            digit_count += 1;
+        } else if !matches!(character, ' ' | '-' | '(' | ')' | '.') {
+            return false;
+        }
+    }
+
+    (7..=15).contains(&digit_count)
+}
+
+fn valid_email(value: &str) -> bool {
+    let mut parts = value.split('@');
+    let Some(local) = parts.next() else {
+        return false;
+    };
+    let Some(domain) = parts.next() else {
+        return false;
+    };
+
+    if parts.next().is_some()
+        || local.is_empty()
+        || local.len() > 64
+        || local.chars().any(char::is_control)
+        || local.starts_with('.')
+        || local.ends_with('.')
+        || local.contains("..")
+        || !domain.contains('.')
+    {
+        return false;
+    }
+
+    domain.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && !label.starts_with('-')
+            && !label.ends_with('-')
+            && label
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '-')
+    })
+}
+
+fn validate_contact(
+    request: ContactRequest,
+    properties: &[Property],
+) -> Result<ValidatedContact, &'static str> {
+    let contact_method = request.contact_method.trim();
+    if !matches!(contact_method, "phone" | "zalo" | "email") {
+        return Err("Vui lòng chọn một phương thức liên lạc hợp lệ.");
+    }
+
+    let contact_value = request.contact_value.trim();
+    if contact_value.is_empty()
+        || character_count(contact_value) > 200
+        || contact_value.chars().any(char::is_control)
+    {
+        return Err("Vui lòng nhập thông tin liên lạc, tối đa 200 ký tự.");
+    }
+
+    match contact_method {
+        "phone" if !valid_phone(contact_value) => {
+            return Err("Vui lòng nhập số điện thoại hợp lệ.")
+        }
+        "email" if !valid_email(contact_value) => {
+            return Err("Vui lòng nhập địa chỉ email hợp lệ.")
+        }
+        _ => {}
+    }
+
+    let message = request.message.trim();
+    if message.is_empty()
+        || character_count(message) > 2000
+        || message
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
+    {
+        return Err("Vui lòng nhập nội dung, tối đa 2.000 ký tự.");
+    }
+
+    let name = request
+        .name
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty());
+    if name
+        .as_deref()
+        .is_some_and(|name| character_count(name) > 100 || name.chars().any(char::is_control))
+    {
+        return Err("Tên không được vượt quá 100 ký tự.");
+    }
+
+    if !request.consent {
+        return Err("Vui lòng đồng ý để ProLand liên lạc về yêu cầu này.");
+    }
+
+    let property_id = request
+        .property_id
+        .map(|property_id| property_id.trim().to_owned())
+        .filter(|property_id| !property_id.is_empty());
+    if let Some(property_id) = &property_id {
+        if !is_valid_property_id(property_id)
+            || !properties
+                .iter()
+                .any(|property| property.id == *property_id && property.is_public())
+        {
+            return Err("Tin bất động sản cần liên lạc không hợp lệ.");
+        }
+    }
+
+    Ok(ValidatedContact {
+        property_id,
+        name,
+        contact_method: contact_method.to_owned(),
+        contact_value: contact_value.to_owned(),
+        message: message.to_owned(),
+        consent: request.consent,
+    })
+}
+
+async fn store_contact(pool: &PgPool, contact: &ValidatedContact) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO public.contact_requests \
+         (property_id, name, contact_method, contact_value, message, consent) \
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(&contact.property_id)
+    .bind(&contact.name)
+    .bind(&contact.contact_method)
+    .bind(&contact.contact_value)
+    .bind(&contact.message)
+    .bind(contact.consent)
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
 #[derive(Deserialize)]
 struct ContactRequest {
+    property_id: Option<String>,
+    name: Option<String>,
+    contact_method: String,
+    contact_value: String,
+    message: String,
+    consent: bool,
+}
+
+struct ValidatedContact {
+    property_id: Option<String>,
     name: Option<String>,
     contact_method: String,
     contact_value: String,
@@ -279,43 +446,113 @@ async fn get_property(
         .ok_or(StatusCode::NOT_FOUND)
 }
 
-async fn submit_contact(Json(request): Json<ContactRequest>) -> impl IntoResponse {
-    let has_required_fields = !request.contact_method.trim().is_empty()
-        && !request.contact_value.trim().is_empty()
-        && !request.message.trim().is_empty();
-    let fields_within_limits = request.contact_method.len() <= 40
-        && request.contact_value.len() <= 200
-        && request.message.len() <= 2000
-        && request.name.as_ref().map_or(true, |name| name.len() <= 100);
+async fn submit_contact(
+    State(state): State<AppState>,
+    payload: Result<Json<ContactRequest>, JsonRejection>,
+) -> impl IntoResponse {
+    let Json(request) = match payload {
+        Ok(payload) => payload,
+        Err(rejection) => {
+            let status = rejection.status();
+            let message = if status == StatusCode::PAYLOAD_TOO_LARGE {
+                "Yêu cầu vượt quá dung lượng cho phép."
+            } else {
+                "Dữ liệu gửi lên không hợp lệ. Vui lòng kiểm tra và thử lại."
+            };
+            return (status, Json(ApiMessage { message }));
+        }
+    };
 
-    if !has_required_fields || !fields_within_limits || !request.consent {
+    let contact = match validate_contact(request, &state.properties) {
+        Ok(contact) => contact,
+        Err(message) => return (StatusCode::BAD_REQUEST, Json(ApiMessage { message })),
+    };
+
+    let Some(pool) = state.contact_pool.as_ref() else {
         return (
-            StatusCode::BAD_REQUEST,
+            StatusCode::SERVICE_UNAVAILABLE,
             Json(ApiMessage {
-                message: "Vui lòng kiểm tra các trường bắt buộc và xác nhận đồng ý để ProLand liên lạc với bạn.",
+                message:
+                    "Máy chủ chưa được cấu hình lưu yêu cầu liên lạc. Thông tin chưa được lưu.",
             }),
         );
-    }
+    };
 
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        Json(ApiMessage {
-            message: "Biểu mẫu chưa được kết nối với cơ sở dữ liệu. Thông tin chưa được lưu; vui lòng không gửi dữ liệu thật.",
-        }),
-    )
+    match store_contact(pool, &contact).await {
+        Ok(()) => (
+            StatusCode::CREATED,
+            Json(ApiMessage {
+                message: "Đã lưu yêu cầu liên lạc. Cảm ơn bạn.",
+            }),
+        ),
+        Err(error) => {
+            let category = match error {
+                sqlx::Error::Database(_) => "database rejection",
+                sqlx::Error::PoolTimedOut => "pool timeout",
+                sqlx::Error::PoolClosed => "pool closed",
+                sqlx::Error::Io(_) => "connection failure",
+                _ => "query failure",
+            };
+            eprintln!("Contact request storage failed ({category}).");
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Json(ApiMessage {
+                    message: "Chưa lưu được yêu cầu do máy chủ lưu trữ tạm thời không sẵn sàng. Vui lòng thử lại sau.",
+                }),
+            )
+        }
+    }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
+    if Path::new(".env").is_file() {
+        dotenvy::dotenv().map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "Could not load the local .env file.",
+            )
+        })?;
+    }
+
     let port = env::var("PORT")
         .unwrap_or_else(|_| "3000".to_owned())
         .parse::<u16>()?;
-    let _database_url = env::var("DATABASE_URL").ok();
+    let contact_pool = match env::var("DATABASE_URL") {
+        Ok(database_url) if !database_url.trim().is_empty() => Some(
+            PgPoolOptions::new()
+                .max_connections(5)
+                .acquire_timeout(Duration::from_secs(5))
+                .connect_lazy(database_url.trim())
+                .map_err(|_| {
+                    io::Error::new(io::ErrorKind::InvalidInput, "DATABASE_URL is invalid.")
+                })?,
+        ),
+        Ok(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "DATABASE_URL must not be empty.",
+            )
+            .into())
+        }
+        Err(env::VarError::NotPresent) => {
+            eprintln!("DATABASE_URL is not set; contact submissions will be unavailable.");
+            None
+        }
+        Err(_) => {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "DATABASE_URL is not valid Unicode.",
+            )
+            .into())
+        }
+    };
     let loaded = load_properties(Path::new("data/properties"), Path::new("public/images"))?;
 
     let state = AppState {
         properties: Arc::new(loaded.properties),
         has_data_issues: loaded.has_issues,
+        contact_pool,
     };
     let app = Router::new()
         .route("/api/properties", get(list_properties))
@@ -367,6 +604,17 @@ mod tests {
             seller_contact: None,
             legal_summary: None,
             images: Vec::new(),
+        }
+    }
+
+    fn valid_contact_request() -> ContactRequest {
+        ContactRequest {
+            property_id: Some("test-property".to_owned()),
+            name: Some("  Người mua  ".to_owned()),
+            contact_method: "phone".to_owned(),
+            contact_value: "+84 (90) 123-4567".to_owned(),
+            message: " Tôi muốn hỏi thêm thông tin. ".to_owned(),
+            consent: true,
         }
     }
 
@@ -422,6 +670,64 @@ mod tests {
             facebook_messenger: None,
         }
         .is_valid());
+    }
+
+    #[test]
+    fn validates_and_normalizes_contact_requests() {
+        let properties = [property("available", false)];
+        let contact = validate_contact(valid_contact_request(), &properties).unwrap();
+
+        assert_eq!(contact.property_id.as_deref(), Some("test-property"));
+        assert_eq!(contact.name.as_deref(), Some("Người mua"));
+        assert_eq!(contact.contact_value, "+84 (90) 123-4567");
+        assert_eq!(contact.message, "Tôi muốn hỏi thêm thông tin.");
+        assert!(contact.consent);
+
+        let mut email_request = valid_contact_request();
+        email_request.contact_method = "email".to_owned();
+        email_request.contact_value = "buyer@example.com".to_owned();
+        assert!(validate_contact(email_request, &properties).is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_contact_methods_values_and_property_ids() {
+        let properties = [property("available", false)];
+
+        let mut invalid_method = valid_contact_request();
+        invalid_method.contact_method = "sms".to_owned();
+        assert!(validate_contact(invalid_method, &properties).is_err());
+
+        let mut invalid_phone = valid_contact_request();
+        invalid_phone.contact_value = "not a phone".to_owned();
+        assert!(validate_contact(invalid_phone, &properties).is_err());
+
+        let mut invalid_email = valid_contact_request();
+        invalid_email.contact_method = "email".to_owned();
+        invalid_email.contact_value = "not-an-email".to_owned();
+        assert!(validate_contact(invalid_email, &properties).is_err());
+
+        let mut invalid_property = valid_contact_request();
+        invalid_property.property_id = Some("unpublished-property".to_owned());
+        assert!(validate_contact(invalid_property, &properties).is_err());
+
+        let mut missing_consent = valid_contact_request();
+        missing_consent.consent = false;
+        assert!(validate_contact(missing_consent, &properties).is_err());
+    }
+
+    #[tokio::test]
+    async fn closed_database_pool_simulates_storage_failure() {
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://unused:unused@localhost/proland")
+            .unwrap();
+        pool.close().await;
+        let contact =
+            validate_contact(valid_contact_request(), &[property("available", false)]).unwrap();
+
+        assert!(matches!(
+            store_contact(&pool, &contact).await,
+            Err(sqlx::Error::PoolClosed)
+        ));
     }
 
     #[test]

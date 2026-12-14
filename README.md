@@ -1,10 +1,10 @@
 # ProLand
 
-Website giới thiệu nhà và đất. Nội dung listing đọc từ JSON trong `data/properties/`; ảnh công khai đặt trong `public/images/`. PostgreSQL/Supabase chưa được kết nối ở khung ban đầu.
+Website giới thiệu nhà và đất. Nội dung listing đọc từ JSON trong `data/properties/`; ảnh công khai đặt trong `public/images/`. API nhận yêu cầu liên lạc dùng PostgreSQL; khi chưa cấu hình `DATABASE_URL`, trang tin vẫn chạy nhưng biểu mẫu trả lỗi dịch vụ chưa sẵn sàng.
 
 ## Công nghệ và cấu trúc
 
-- **Rust + Axum:** một server phục vụ frontend, API danh sách/chi tiết và endpoint biểu mẫu.
+- **Rust + Axum + SQLx:** một server phục vụ frontend, API danh sách/chi tiết và lưu yêu cầu liên lạc vào PostgreSQL.
 - **HTML/CSS/JavaScript thuần:** không cần Node.js hay bước build frontend.
 - **JSON:** là nguồn dữ liệu listing; tin `draft` và `is_sample: true` bị loại khỏi API công khai.
 - **Giao diện:** có danh sách, trang chi tiết, tìm theo tiêu đề/khu vực và lọc loại/trạng thái; hiển thị giá, diện tích, ảnh đã duyệt và các kênh liên lạc người bán đã cung cấp.
@@ -17,6 +17,8 @@ Cargo.toml          Cấu hình Rust
 src/main.rs         API và web server
 public/             Giao diện trình duyệt
 data/properties/    JSON bất động sản
+migrations/         Migration PostgreSQL có phiên bản
+.env.example        Mẫu cấu hình local, chỉ chứa placeholder
 Dockerfile          Build image để tự host/triển khai
 ```
 
@@ -25,7 +27,7 @@ Dockerfile          Build image để tự host/triển khai
 - Rust stable và Cargo: cài bằng hướng dẫn chính thức tại [rustup.rs](https://rustup.rs/), sau đó mở lại PowerShell.
 - Hoặc Docker Desktop nếu muốn build/chạy bằng container.
 
-Không cần cài Node.js. Chưa cần `DATABASE_URL` để chạy listing; biến này được đọc tùy chọn để sẵn sàng cho giai đoạn tích hợp Supabase. Không nhập URL database thật cho tới khi backend database được triển khai.
+Không cần cài Node.js. `DATABASE_URL` là tùy chọn để chạy website và xem tin; cần cấu hình để lưu biểu mẫu. Ứng dụng chỉ dùng credential PostgreSQL runtime, không dùng Supabase `service_role` key.
 
 ## Chạy trên máy Windows
 
@@ -37,6 +39,8 @@ cargo run
 ```
 
 Mở `http://localhost:3000`. Dừng server bằng `Ctrl+C`.
+
+Để lưu yêu cầu liên lạc cục bộ, sao chép `.env.example` thành `.env` rồi thay placeholder bằng URI PostgreSQL của **vai trò runtime giới hạn quyền**. `.env` đã được Git bỏ qua và được backend nạp khi khởi động. Không dùng credential migration hoặc `postgres` để chạy website. Nếu chưa cấu hình database, listing vẫn hoạt động nhưng biểu mẫu báo chưa lưu được yêu cầu.
 
 Kiểm tra trước khi chia sẻ thay đổi:
 
@@ -66,7 +70,7 @@ docker build -t proland .
 docker run --rm --name proland-local -p 8080:10000 -e PORT=10000 proland
 ```
 
-Nếu container tên `proland-local` vẫn còn chạy từ lần trước, dừng nó trước bằng `docker stop proland-local`. Không cần tạo volume; bản khung này không lưu dữ liệu bền vững vào Docker volume. `docker build` tự chạy `cargo fmt --check`, 5 Rust unit tests và release build trong builder image.
+Nếu container tên `proland-local` vẫn còn chạy từ lần trước, dừng nó trước bằng `docker stop proland-local`. Không cần tạo volume; yêu cầu liên lạc được lưu ở PostgreSQL, không phải filesystem của container. `docker build` tự chạy `cargo fmt --check`, các Rust unit tests và release build trong builder image. Để dùng database cục bộ, thêm `--env-file .env` vào `docker run`; không thêm `.env` vào Dockerfile hoặc image.
 
 Để chạy nền thay vì giữ cửa sổ terminal:
 
@@ -104,8 +108,8 @@ Có thể kiểm tra biểu mẫu mà không gửi dữ liệu thật:
 ```powershell
 $body = @{
     contact_method = "phone"
-    contact_value = "test"
-    message = "test"
+    contact_value = "0900000000"
+    message = "Dữ liệu thử nghiệm"
     consent = $true
 } | ConvertTo-Json -Compress
 
@@ -119,7 +123,7 @@ try {
 Write-Output "HTTP status: $statusCode"
 ```
 
-Kết quả mong đợi hiện tại là `HTTP status: 503` (Service Unavailable). Đây là chủ ý; chưa tích hợp Supabase nên thông tin không được lưu. Biểu mẫu trên trang cũng hiển thị thông báo này. Chỉ dùng dữ liệu thử như trên, không gửi thông tin khách hàng thật. Khi hoàn tất kiểm tra, nhấn `Ctrl+C` hoặc chạy `docker stop proland-local`.
+Kết quả mong đợi là `HTTP status: 201` khi migration và `DATABASE_URL` runtime hợp lệ; nếu chưa cấu hình hoặc database không sẵn sàng, API trả `503` và không báo lưu thành công. Chỉ dùng dữ liệu thử như trên, không gửi thông tin khách hàng thật. Nếu thử với database thật, xóa bản ghi thử sau đó. Khi hoàn tất kiểm tra, nhấn `Ctrl+C` hoặc chạy `docker stop proland-local`.
 
 Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` và các dòng ngay phía trên; nếu trang không mở được, kiểm tra `docker ps` và `docker logs proland-local`. Cổng `8080` trên máy phải chưa được chương trình khác sử dụng.
 
@@ -129,7 +133,8 @@ Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` v�
 - `GET /api/properties/{id}` trả chi tiết tin đã công khai.
 - Các kênh người bán có thể công khai được khai báo tùy chọn trong `seller_contact`; giao diện hiển thị kênh có dữ liệu ở danh sách và trang chi tiết.
 - JSON lỗi, thiếu trường bắt buộc, mã tin sai định dạng hoặc trùng mã bị bỏ qua; danh sách vẫn hoạt động và giao diện báo có dữ liệu cần kiểm tra.
-- `POST /api/contact` kiểm tra đầu vào cơ bản nhưng trả `503` cho tới khi tích hợp lưu vào Supabase. Form không báo thành công giả và không lưu thông tin.
+- `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn thiết lập Supabase và quyền RLS](plan/06-trien-khai-render-supabase.md) trước khi cấu hình.
+- Migration tạo bảng có RLS, chỉ cấp quyền `INSERT` cho vai trò runtime riêng và thu hồi quyền API trực tiếp của `anon`, `authenticated`, `service_role` và `PUBLIC`. Nếu DB không cấu hình hoặc lỗi, API trả 503 mà không báo thành công.
 - Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Các tin hiện có chưa chứa trường `seller_contact`, nên chưa có kênh liên lạc người bán nào để hiển thị.
 
 Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).

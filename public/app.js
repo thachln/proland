@@ -258,6 +258,7 @@ form.addEventListener("submit", async (event) => {
   const submitButton = form.querySelector("button[type=submit]");
   const formData = new FormData(form);
   const payload = {
+    property_id: new URLSearchParams(window.location.search).get("id"),
     name: formData.get("name") || null,
     contact_method: formData.get("contact_method"),
     contact_value: formData.get("contact_value"),
