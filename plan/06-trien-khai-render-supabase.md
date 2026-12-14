@@ -82,7 +82,7 @@ Thực hiện lần đầu trên project phát triển trước. Các lệnh sau
    cargo install sqlx-cli --no-default-features --features postgres,rustls
    ```
 
-   Giữ `DATABASE_URL` runtime trong `.env`. Đặt URI migration riêng trong tệp cục bộ `.env.migrate` (được `.gitignore` loại trừ nhờ mẫu `.env.*`), rồi chỉ nạp nó vào môi trường của tiến trình migration:
+   Giữ `DATABASE_URL` runtime trong `.env`. Tạo tệp cục bộ `.env.migrate` (được `.gitignore` loại trừ nhờ mẫu `.env.*`) với đúng một dòng `DATABASE_URL=<URI migration>`; thay toàn bộ placeholder bằng URI migration thật, không giữ dấu `< >`. Chỉ nạp URI này vào môi trường của tiến trình migration:
 
    ```powershell
    $line = Get-Content .env.migrate | Where-Object { $_ -match '^DATABASE_URL=' } | Select-Object -First 1
@@ -96,6 +96,12 @@ Thực hiện lần đầu trên project phát triển trước. Các lệnh sau
    ```
 
    Dùng direct connection được cấp trong Supabase **Connect** cho migration nếu môi trường của bạn truy cập được; không đưa migration URI vào Render. Tạo `.env.migrate` thủ công và không commit/chia sẻ file này.
+
+   Nếu máy chưa cài Rust/Cargo, có thể chạy CLI trong container Rust tạm thời (lệnh build CLI trong container, nạp secret từ `.env.migrate` lúc chạy và tự xóa container sau đó):
+
+   ```powershell
+   docker run --rm --env-file .env.migrate -v "$($PWD.Path):/work" -w /work rust:1-bookworm sh -c "cargo install sqlx-cli --no-default-features --features postgres,rustls && sqlx migrate run"
+   ```
 3. Migration có thể cần quyền `CREATE` trong schema, tạo bảng/sequence/policy và thu hồi quyền mặc định. Đây là quyền cao hơn quyền website; không cấp các quyền đó cho runtime. Bảng phải thuộc migration/owner role, không thuộc `proland_runtime`.
 4. Kiểm tra bằng kết nối thực tế dùng credential runtime (không chạy truy vấn chỉ dưới vai trò `postgres` rồi suy luận RLS):
 

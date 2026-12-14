@@ -61,6 +61,14 @@ docker run --rm --name proland-local -p 8080:10000 -e PORT=10000 proland
 
 Mở `http://localhost:8080`. Lệnh `docker run` chạy ở foreground; dừng bằng `Ctrl+C`. `Dockerfile` chỉ đóng gói mã ứng dụng, JSON listing và `public/`; tư liệu trong `docs/data-samples/` không được đưa vào image.
 
+Lệnh trên chỉ chạy website/listing; nếu chưa truyền `DATABASE_URL`, log sẽ báo biểu mẫu chưa thể lưu. Sau khi tạo và điền `.env` bằng URI của role runtime, chạy container với:
+
+```powershell
+docker run --rm --name proland-local -p 8080:10000 --env-file .env -e PORT=10000 proland
+```
+
+Chạy lệnh từ thư mục dự án. Không cần build lại image khi chỉ thay đổi secret trong `.env`; cần dừng và tạo lại container để Docker nạp giá trị mới. Không đặt `PORT=3000` trong `.env` cho container này vì ứng dụng trong image lắng nghe cổng `10000`.
+
 ### Chạy lại sau khi xóa container hoặc image trong Docker Desktop
 
 Xóa container/image không xóa mã nguồn trong thư mục dự án. Mở PowerShell tại thư mục có `Dockerfile`, đảm bảo Docker Desktop đang chạy, rồi chạy lại:
@@ -70,7 +78,7 @@ docker build -t proland .
 docker run --rm --name proland-local -p 8080:10000 -e PORT=10000 proland
 ```
 
-Nếu container tên `proland-local` vẫn còn chạy từ lần trước, dừng nó trước bằng `docker stop proland-local`. Không cần tạo volume; yêu cầu liên lạc được lưu ở PostgreSQL, không phải filesystem của container. `docker build` tự chạy `cargo fmt --check`, các Rust unit tests và release build trong builder image. Để dùng database cục bộ, thêm `--env-file .env` vào `docker run`; không thêm `.env` vào Dockerfile hoặc image.
+Nếu container tên `proland-local` vẫn còn chạy từ lần trước, dừng nó trước bằng `docker stop proland-local`. Không cần tạo volume; yêu cầu liên lạc được lưu ở PostgreSQL, không phải filesystem của container. `docker build` tự chạy `cargo fmt --check`, các Rust unit tests và release build trong builder image. `--env-file .env` chỉ truyền secret lúc chạy; không thêm `.env` vào Dockerfile hoặc image.
 
 Để chạy nền thay vì giữ cửa sổ terminal:
 
