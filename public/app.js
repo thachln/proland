@@ -38,6 +38,35 @@ function makeImage(image) {
   return element;
 }
 
+function renderSellerContacts(property) {
+  const contacts = property.seller_contact;
+  if (!contacts) return null;
+
+  const channels = [
+    ["phone", "Điện thoại", (value) => `tel:${value.replace(/[^\d+]/g, "")}`],
+    ["zalo", "Zalo", (value) => `https://zalo.me/${value.replace(/\D/g, "")}`],
+    ["viber", "Viber", (value) => `viber://chat?number=${encodeURIComponent(value.trim())}`],
+    ["whatsapp", "WhatsApp", (value) => `https://wa.me/${value.replace(/\D/g, "")}`],
+    ["facebook_messenger", "Facebook Messenger", (value) => `https://m.me/${encodeURIComponent(value.trim())}`],
+  ];
+  const links = makeElement("div", "seller-contacts");
+  links.setAttribute("aria-label", "Liên lạc trực tiếp với người bán");
+
+  for (const [key, label, createHref] of channels) {
+    const value = contacts[key];
+    if (typeof value !== "string" || !value.trim()) continue;
+    const link = makeElement("a", "seller-contact-link", `${label}: ${value}`);
+    link.href = createHref(value);
+    if (link.href.startsWith("https:")) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    links.append(link);
+  }
+
+  return links.childElementCount > 0 ? links : null;
+}
+
 function renderCard(property) {
   const card = makeElement("article", "property-card");
   const link = makeElement("a");
@@ -58,6 +87,8 @@ function renderCard(property) {
   copy.append(makeElement("p", "price", formatPrice(property.price_vnd)));
   link.append(copy);
   card.append(link);
+  const sellerContacts = renderSellerContacts(property);
+  if (sellerContacts) card.append(sellerContacts);
   return card;
 }
 
@@ -148,6 +179,9 @@ function renderDetail(property) {
     });
     copy.append(list);
   }
+
+  const sellerContacts = renderSellerContacts(property);
+  if (sellerContacts) copy.append(sellerContacts);
 
   card.append(copy);
   propertyDetail.append(card);

@@ -121,10 +121,19 @@ h1 {
   box-shadow: 0 8px 26px rgb(23 35 29 / 5%);
 }
 
-.property-card a {
+.property-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.property-card > a {
   display: block;
   height: 100%;
   text-decoration: none;
+}
+
+.property-card > a {
+  flex: 1;
 }
 
 .property-card a:hover h2,
@@ -161,6 +170,34 @@ h1 {
 .card-meta,
 .property-location {
   color: #64736a;
+}
+
+.seller-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 20px;
+}
+
+.detail-copy .seller-contacts {
+  padding: 16px 0 0;
+  border-top: 1px solid #e1e8e1;
+}
+
+.seller-contact-link {
+  display: inline-flex;
+  padding: 8px 11px;
+  border: 1px solid #c8d9cb;
+  border-radius: 8px;
+  color: #176b48;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.seller-contact-link:hover {
+  background: #eaf2eb;
 }
 
 .status-badge {

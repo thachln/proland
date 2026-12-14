@@ -33,8 +33,36 @@ struct Property {
     highlights: Vec<String>,
     land_details: Option<LandDetails>,
     house_details: Option<Value>,
+    seller_contact: Option<SellerContact>,
     legal_summary: Option<String>,
     images: Vec<PropertyImage>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+struct SellerContact {
+    phone: Option<String>,
+    zalo: Option<String>,
+    viber: Option<String>,
+    whatsapp: Option<String>,
+    facebook_messenger: Option<String>,
+}
+
+impl SellerContact {
+    fn is_valid(&self) -> bool {
+        let is_valid_value = |value: &str| !value.trim().is_empty() && value.len() <= 200;
+        let is_valid_phone = |value: &str| {
+            is_valid_value(value) && value.chars().any(|character| character.is_ascii_digit())
+        };
+
+        self.phone.as_deref().map_or(true, is_valid_phone)
+            && self.zalo.as_deref().map_or(true, is_valid_phone)
+            && self.viber.as_deref().map_or(true, is_valid_phone)
+            && self.whatsapp.as_deref().map_or(true, is_valid_phone)
+            && self
+                .facebook_messenger
+                .as_deref()
+                .map_or(true, is_valid_value)
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -139,6 +167,10 @@ impl Property {
             && self.land_details.as_ref().map_or(true, |details| {
                 details.is_valid(self.land_area_m2.unwrap_or_default())
             })
+            && self
+                .seller_contact
+                .as_ref()
+                .map_or(true, SellerContact::is_valid)
             && valid_images
             && self.images.iter().filter(|image| image.cover).count() <= 1
     }
@@ -332,6 +364,7 @@ mod tests {
             highlights: Vec::new(),
             land_details: None,
             house_details: None,
+            seller_contact: None,
             legal_summary: None,
             images: Vec::new(),
         }
@@ -353,6 +386,42 @@ mod tests {
         assert!(property("reserved", false).is_public());
         assert!(property("sold", false).is_public());
         assert!(!property("unknown", false).is_public());
+    }
+
+    #[test]
+    fn seller_contact_channels_may_be_omitted_but_cannot_be_blank_or_too_long() {
+        assert!(SellerContact {
+            phone: Some("0900000000".to_owned()),
+            zalo: None,
+            viber: None,
+            whatsapp: None,
+            facebook_messenger: None,
+        }
+        .is_valid());
+        assert!(!SellerContact {
+            phone: None,
+            zalo: Some("  ".to_owned()),
+            viber: None,
+            whatsapp: None,
+            facebook_messenger: None,
+        }
+        .is_valid());
+        assert!(!SellerContact {
+            phone: None,
+            zalo: None,
+            viber: None,
+            whatsapp: Some("x".repeat(201)),
+            facebook_messenger: None,
+        }
+        .is_valid());
+        assert!(!SellerContact {
+            phone: None,
+            zalo: Some("seller-name".to_owned()),
+            viber: None,
+            whatsapp: None,
+            facebook_messenger: None,
+        }
+        .is_valid());
     }
 
     #[test]
