@@ -145,4 +145,4 @@ Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` v�
 - Migration tạo bảng có RLS, chỉ cấp quyền `INSERT` cho vai trò runtime riêng và thu hồi quyền API trực tiếp của `anon`, `authenticated`, `service_role` và `PUBLIC`. Nếu DB không cấu hình hoặc lỗi, API trả 503 mà không báo thành công.
 - Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Các tin hiện có chưa chứa trường `seller_contact`, nên chưa có kênh liên lạc người bán nào để hiển thị.
 
-Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).
+Hướng dẫn chi tiết triển khai database trên Supabase và cấu hình ProLand ở [docs/huong-dan-supabase.docs](docs/huong-dan-supabase.docs). Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).
