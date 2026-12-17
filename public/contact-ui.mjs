@@ -6,13 +6,16 @@ const directChannels = [
   ["viber", "Viber"],
 ];
 
-function internationalDigits(value) {
+function phoneDigits(value) {
   const trimmed = value.trim();
   if (!/^\+?[0-9][0-9\s()-]*$/.test(trimmed)) return null;
   const digits = trimmed.replace(/\D/g, "");
-  return digits.length >= 7 && digits.length <= 15 && !digits.startsWith("0")
-    ? digits
-    : null;
+  return digits.length >= 7 && digits.length <= 15 ? digits : null;
+}
+
+function internationalDigits(value) {
+  const digits = phoneDigits(value);
+  return digits && !digits.startsWith("0") ? digits : null;
 }
 
 function channelHref(key, value) {
@@ -20,24 +23,25 @@ function channelHref(key, value) {
 
   if (key === "phone") {
     const trimmed = value.trim();
-    if (!/^\+?[0-9][0-9\s()-]*$/.test(trimmed)) return null;
-    const digits = trimmed.replace(/\D/g, "");
-    if (digits.length < 7 || digits.length > 15) return null;
+    const digits = phoneDigits(trimmed);
+    if (!digits) return null;
     return `tel:${trimmed.startsWith("+") ? "+" : ""}${digits}`;
   }
 
-  if (key === "zalo" || key === "whatsapp" || key === "viber") {
+  if (key === "zalo") {
+    const digits = phoneDigits(value);
+    return digits ? `https://zalo.me/${digits}` : null;
+  }
+
+  if (key === "whatsapp" || key === "viber") {
     const digits = internationalDigits(value);
     if (!digits) return null;
-    if (key === "zalo") return `https://zalo.me/${digits}`;
     if (key === "whatsapp") return `https://wa.me/${digits}`;
     return `viber://chat?number=${encodeURIComponent(`+${digits}`)}`;
   }
 
   if (key === "facebook_messenger") {
-    const username = value.trim();
-    if (!/^[A-Za-z0-9._-]{1,100}$/.test(username)) return null;
-    return `https://m.me/${encodeURIComponent(username)}`;
+    return facebookMessengerHref(value);
   }
 
   return null;

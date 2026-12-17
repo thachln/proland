@@ -73,7 +73,7 @@ test("channels without real values render as unavailable, non-clickable items", 
   const examples = renderContactChannels({
     phone: "SO_DIEN_THOAI_QUOC_TE_CUA_BAN",
     zalo: "SO_DIEN_THOAI_QUOC_TE_CUA_BAN",
-    facebook_messenger: "TEN_TAI_KHOAN_MESSENGER_CUA_BAN",
+    facebook_messenger: "TEN TAI KHOAN MESSENGER CUA BAN",
     whatsapp: "SO_DIEN_THOAI_QUOC_TE_CUA_BAN",
     viber: "SO_DIEN_THOAI_QUOC_TE_CUA_BAN",
   }, fakeDocument);
@@ -83,15 +83,15 @@ test("channels without real values render as unavailable, non-clickable items", 
 test("configured direct channels produce safe links", () => {
   const links = renderContactChannels({
     phone: "+14155550123",
-    zalo: "+14155550123",
-    facebook_messenger: "example.page",
+    zalo: "0000000",
+    facebook_messenger: "https://facebook.com/example.page",
     whatsapp: "+14155550123",
     viber: "+14155550123",
   }, fakeDocument);
 
   assert.deepEqual(links.children.map((item) => item.href), [
     "tel:+14155550123",
-    "https://zalo.me/14155550123",
+    "https://zalo.me/0000000",
     "https://m.me/example.page",
     "https://wa.me/14155550123",
     "viber://chat?number=%2B14155550123",
