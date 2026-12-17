@@ -42,6 +42,16 @@ Mở `http://localhost:3000`. Dừng server bằng `Ctrl+C`.
 
 Để lưu yêu cầu liên lạc cục bộ, sao chép `.env.example` thành `.env` rồi thay placeholder bằng URI PostgreSQL của **vai trò runtime giới hạn quyền**. `.env` đã được Git bỏ qua và được backend nạp khi khởi động. Không dùng credential migration hoặc `postgres` để chạy website. Nếu chưa cấu hình database, listing vẫn hoạt động nhưng biểu mẫu báo chưa lưu được yêu cầu.
 
+### Tạo bảng dữ liệu lần đầu
+
+Database cần có bảng `public.contact_requests` trước khi API lưu được biểu mẫu. Tạo project Supabase và vai trò `proland_runtime`, sau đó áp dụng migration `migrations/20261214000000_create_contact_requests.sql` bằng credential migration/quản trị:
+
+```powershell
+sqlx migrate run
+```
+
+Lệnh này chạy tại thư mục dự án với `DATABASE_URL` tạm thời trỏ đến credential migration, không phải URI runtime trong `.env`. Migration tạo bảng cùng các ràng buộc dữ liệu, bật RLS và chỉ cấp quyền `INSERT` cho `proland_runtime`. Xem [hướng dẫn Supabase](docs/huong-dan-supabase.md) để cài SQLx, cấu hình URI migration an toàn và xác minh bảng/quyền; không tự tạo bảng thủ công trong Table Editor vì cấu hình có thể lệch migration.
+
 Kiểm tra trước khi chia sẻ thay đổi:
 
 ```powershell
@@ -141,8 +151,8 @@ Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` v�
 - `GET /api/properties/{id}` trả chi tiết tin đã công khai.
 - Các kênh người bán có thể công khai được khai báo tùy chọn trong `seller_contact`; giao diện hiển thị kênh có dữ liệu ở danh sách và trang chi tiết.
 - JSON lỗi, thiếu trường bắt buộc, mã tin sai định dạng hoặc trùng mã bị bỏ qua; danh sách vẫn hoạt động và giao diện báo có dữ liệu cần kiểm tra.
-- `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn thiết lập Supabase và quyền RLS](plan/06-trien-khai-render-supabase.md) trước khi cấu hình.
+- `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn Supabase và migration tạo bảng](docs/huong-dan-supabase.md) trước khi cấu hình.
 - Migration tạo bảng có RLS, chỉ cấp quyền `INSERT` cho vai trò runtime riêng và thu hồi quyền API trực tiếp của `anon`, `authenticated`, `service_role` và `PUBLIC`. Nếu DB không cấu hình hoặc lỗi, API trả 503 mà không báo thành công.
 - Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Các tin hiện có chưa chứa trường `seller_contact`, nên chưa có kênh liên lạc người bán nào để hiển thị.
 
-Hướng dẫn chi tiết triển khai database trên Supabase và cấu hình ProLand ở [docs/huong-dan-supabase.docs](docs/huong-dan-supabase.docs). Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).
+Hướng dẫn chi tiết triển khai database trên Supabase và cấu hình ProLand ở [docs/huong-dan-supabase.md](docs/huong-dan-supabase.md). Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).

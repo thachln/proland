@@ -77,7 +77,20 @@ Nếu role đã tồn tại, không thay đổi thuộc tính hoặc mật khẩ
 
 ## 5. Áp dụng migration tạo bảng
 
-Migration trong `migrations/20261214000000_create_contact_requests.sql` tạo `public.contact_requests`, bật và ép Row Level Security (RLS), thu hồi quyền trực tiếp không cần thiết, rồi chỉ cấp `INSERT` và quyền dùng sequence cho `proland_runtime`. Policy chỉ cho phép lưu bản ghi có `consent = true`.
+Đây là bước thực sự tạo bảng dữ liệu — tạo project Supabase hoặc đặt `DATABASE_URL` không tự tạo bảng. Bảng cần có là `public.contact_requests`, dùng để lưu yêu cầu liên lạc từ biểu mẫu:
+
+| Cột | Kiểu / quy tắc |
+|---|---|
+| `id` | `bigint`, khóa chính tự tăng |
+| `property_id` | `text`, mã tin bất động sản, có thể để trống |
+| `name` | `text`, có thể để trống, tối đa 100 ký tự |
+| `contact_method` | `text`, bắt buộc: `phone`, `zalo` hoặc `email` |
+| `contact_value` | `text`, bắt buộc, từ 1 đến 200 ký tự sau khi bỏ khoảng trắng đầu/cuối |
+| `message` | `text`, bắt buộc, từ 1 đến 2000 ký tự sau khi bỏ khoảng trắng đầu/cuối |
+| `consent` | `boolean`, bắt buộc phải là `true` |
+| `created_at` | `timestamptz`, mặc định thời điểm tạo |
+
+Migration chính thức là `migrations/20261214000000_create_contact_requests.sql`. Nó tạo bảng và sequence, bật và ép Row Level Security (RLS), thu hồi quyền trực tiếp không cần thiết, rồi chỉ cấp `INSERT` và quyền dùng sequence cho `proland_runtime`. Policy chỉ cho phép lưu bản ghi có `consent = true`. Hãy áp dụng file migration bằng SQLx CLI ở các bước dưới đây, không tạo bảng thủ công trong Table Editor hoặc chạy riêng câu `CREATE TABLE`: làm vậy có thể khiến cấu trúc/quyền khác migration hoặc làm SQLx không quản lý đúng lịch sử.
 
 Chạy migration bằng credential migration/quản trị, không phải bằng `proland_runtime`. Chạy một lần cho mỗi database; SQLx lưu lịch sử migration để không chạy lại migration đã áp dụng.
 
