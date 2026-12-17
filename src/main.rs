@@ -101,14 +101,14 @@ impl SellerContact {
             is_valid_value(value) && value.chars().any(|character| character.is_ascii_digit())
         };
 
-        self.phone.as_deref().map_or(true, is_valid_phone)
-            && self.zalo.as_deref().map_or(true, is_valid_phone)
-            && self.viber.as_deref().map_or(true, is_valid_phone)
-            && self.whatsapp.as_deref().map_or(true, is_valid_phone)
+        self.phone.as_deref().is_none_or(is_valid_phone)
+            && self.zalo.as_deref().is_none_or(is_valid_phone)
+            && self.viber.as_deref().is_none_or(is_valid_phone)
+            && self.whatsapp.as_deref().is_none_or(is_valid_phone)
             && self
                 .facebook_messenger
                 .as_deref()
-                .map_or(true, is_valid_value)
+                .is_none_or(is_valid_value)
     }
 }
 
@@ -146,10 +146,10 @@ struct NearbyPlace {
 impl LandDetails {
     fn is_valid(&self, total_area_m2: f64) -> bool {
         let is_positive =
-            |value: Option<f64>| value.map_or(true, |number| number.is_finite() && number > 0.0);
-        let residential_area_is_valid = self.residential_area_m2.map_or(true, |area| {
-            area.is_finite() && area > 0.0 && area <= total_area_m2
-        });
+            |value: Option<f64>| value.is_none_or(|number| number.is_finite() && number > 0.0);
+        let residential_area_is_valid = self
+            .residential_area_m2
+            .is_none_or(|area| area.is_finite() && area > 0.0 && area <= total_area_m2);
 
         is_positive(self.frontage_m)
             && is_positive(self.depth_m)
@@ -158,12 +158,12 @@ impl LandDetails {
             && self
                 .orientation
                 .as_deref()
-                .map_or(true, |orientation| !orientation.trim().is_empty())
+                .is_none_or(|orientation| !orientation.trim().is_empty())
             && self.nearby_places.iter().all(|place| {
                 !place.name.trim().is_empty()
                     && place
                         .distance_km
-                        .map_or(true, |distance| distance.is_finite() && distance >= 0.0)
+                        .is_none_or(|distance| distance.is_finite() && distance >= 0.0)
             })
     }
 }
@@ -199,19 +199,20 @@ impl Property {
                 self.status.as_str(),
                 "draft" | "available" | "reserved" | "sold"
             )
-            && self.price_vnd.map_or(true, |price| price > 0)
+            && self.price_vnd.is_none_or(|price| price > 0)
             && self
                 .land_area_m2
                 .is_some_and(|area| area.is_finite() && area > 0.0)
             && !self.location.public_label.trim().is_empty()
             && !self.description.trim().is_empty()
-            && self.land_details.as_ref().map_or(true, |details| {
-                details.is_valid(self.land_area_m2.unwrap_or_default())
-            })
+            && self
+                .land_details
+                .as_ref()
+                .is_none_or(|details| details.is_valid(self.land_area_m2.unwrap_or_default()))
             && self
                 .seller_contact
                 .as_ref()
-                .map_or(true, SellerContact::is_valid)
+                .is_none_or(SellerContact::is_valid)
             && valid_images
             && self.images.iter().filter(|image| image.cover).count() <= 1
     }

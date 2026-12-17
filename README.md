@@ -121,11 +121,11 @@ curl.exe -i http://localhost:8080/api/properties
 curl.exe -i http://localhost:8080/api/properties/dat-mau-001
 ```
 
-Với JSON mẫu hiện có, kết quả mong đợi:
+Với dữ liệu hiện có trong `data/properties/`, kết quả mong đợi:
 
 - Trang `/` trả `HTTP/1.1 200 OK` và có trang tiếng Việt “ProLand - Nhà và đất”.
-- `/api/properties` trả `200 OK` và `[]`, vì các JSON mẫu đang ở trạng thái `draft`/`is_sample`.
-- `/api/properties/dat-mau-001` trả `404 Not Found`, vì tin nháp không được công khai.
+- `/api/properties` trả `200 OK` cùng các tin hợp lệ đang được công khai; số lượng thay đổi theo JSON trong `data/properties/`.
+- Chọn mã tin từ kết quả API để kiểm tra trang chi tiết trả `200`; dùng mã không tồn tại để xác nhận API trả `404 Not Found`.
 - `docker ps` hiển thị `proland-local` khi đang chạy; `docker logs proland-local` có dòng cho biết server lắng nghe ở `0.0.0.0:10000`.
 
 Có thể kiểm tra biểu mẫu mà không gửi dữ liệu thật:
@@ -160,6 +160,6 @@ Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` v�
 - JSON lỗi, thiếu trường bắt buộc, mã tin sai định dạng hoặc trùng mã bị bỏ qua; danh sách vẫn hoạt động và giao diện báo có dữ liệu cần kiểm tra.
 - `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết, giới hạn tốc độ/kích thước và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn Supabase và migration tạo bảng](docs/huong-dan-supabase.md) trước khi cấu hình.
 - Migration tạo bảng có RLS, chỉ cấp quyền `INSERT` cho vai trò runtime riêng và thu hồi quyền API trực tiếp của `anon`, `authenticated`, `service_role` và `PUBLIC`. Nếu DB không cấu hình hoặc lỗi, API trả 503 mà không báo thành công.
-- Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Các tin hiện có chưa chứa trường `seller_contact`, nên chưa có kênh liên lạc người bán nào để hiển thị.
+- Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Kênh liên lạc người bán chỉ hiện khi tin có `seller_contact` hợp lệ.
 
 Hướng dẫn chi tiết triển khai database trên Supabase và cấu hình ProLand ở [docs/huong-dan-supabase.md](docs/huong-dan-supabase.md). Hướng dẫn triển khai Render/Supabase và các giới hạn của gói miễn phí ở [plan/06-trien-khai-render-supabase.md](plan/06-trien-khai-render-supabase.md). Quy tắc nhập listing ở [data/README.md](data/README.md).

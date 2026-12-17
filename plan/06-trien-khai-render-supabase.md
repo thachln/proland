@@ -26,9 +26,9 @@ Render là nơi chạy ứng dụng; Supabase là nơi lưu dữ liệu. Trình 
 
 ## 2. Hiểu giới hạn trước khi bắt đầu
 
-- **Render Free:** dịch vụ web tự ngủ sau 15 phút không có truy cập. Lượt truy cập kế tiếp có thể phải chờ khoảng một phút để dịch vụ khởi động lại. Render ghi rõ Free instance không dành cho production. Hệ thống tệp của dịch vụ là tạm thời; dữ liệu ghi vào đó có thể mất khi khởi động lại, ngủ hoặc triển khai lại.
-- **Giờ chạy và băng thông:** Render áp dụng hạn mức sử dụng miễn phí theo workspace/tháng. Khi vượt một số hạn mức, dịch vụ hoặc build có thể bị tạm dừng; xem mức sử dụng và cảnh báo trong Billing.
-- **Supabase Free:** tại thời điểm kiểm tra, gồm 500 MB database và tối đa 2 project đang hoạt động; project Free có thể bị tạm dừng sau một tuần không hoạt động. Gói Free không có sao lưu hằng ngày như gói Pro.
+- **Render Free:** dịch vụ web tự ngủ sau 15 phút không có truy cập. Lượt truy cập kế tiếp có thể phải chờ khoảng một phút để dịch vụ khởi động lại. Render ghi rõ Free instance không dành cho production. Không có persistent disk; filesystem là tạm thời và dữ liệu ghi vào đó có thể mất khi khởi động lại, ngủ hoặc triển khai lại.
+- **Giờ chạy và băng thông:** tại thời điểm kiểm tra, Render cấp 750 giờ chạy Free cho mỗi workspace trong một tháng; băng thông ra và thời lượng build cũng bị giới hạn. Vượt hạn mức có thể làm dịch vụ bị tạm dừng hoặc phát sinh chi phí tùy cấu hình thanh toán; xem mức sử dụng/cảnh báo trong Billing vì hạn mức có thể thay đổi.
+- **Supabase Free:** tại thời điểm kiểm tra, gồm 500 MB database, 5 GB egress và tối đa 2 project đang hoạt động; project Free có thể bị tạm dừng sau một tuần không hoạt động. Gói Free không có sao lưu hằng ngày như gói Pro.
 - **Tên miền và HTTPS:** bắt đầu với địa chỉ `*.onrender.com` và HTTPS do Render quản lý. Tên miền riêng phải mua riêng.
 - **Không có cam kết vận hành:** gói miễn phí có thể thay đổi hoặc ngừng cung cấp. Nếu khách hàng cần truy cập ổn định, cần dự trù chi phí cho gói phù hợp hoặc máy chủ tự thuê.
 
@@ -133,7 +133,7 @@ Tên nút trên dashboard có thể thay đổi. Thực hiện trên trình duy�
 3. Chọn cấu hình build **Docker** và Dockerfile ở thư mục gốc. Chọn region gần Supabase nếu dịch vụ cho phép.
 4. Chọn instance **Free** để thử nghiệm. Đặt tên dịch vụ dễ nhận diện.
 5. Trong phần **Environment**, thêm `DATABASE_URL` bằng URI runtime role vừa kiểm tra. Dán giá trị trực tiếp vào ô secret của Render; không đưa vào chat hoặc commit. Không khai báo `DATABASE_URL` thành biến frontend như `VITE_*` hay `NEXT_PUBLIC_*`. Không thêm URI migration hoặc password chủ sở hữu.
-6. Nếu ứng dụng có health endpoint, đặt health check path chính xác, ví dụ `/healthz`. Endpoint này chỉ nên báo tình trạng ứng dụng, không trả credential, thông tin database hoặc dữ liệu khách.
+6. Ứng dụng hiện chưa có health endpoint; để trống **Health Check Path**. Không nhập `/healthz` vì route đó chưa được triển khai. Nếu bổ sung endpoint sau này, chỉ cấu hình đúng route đã kiểm thử và không trả credential, thông tin database hoặc dữ liệu khách.
 7. Bắt đầu deploy. Theo dõi build/deploy logs để phát hiện lỗi; kiểm tra log trước khi chia sẻ để đảm bảo không có secret hoặc dữ liệu khách hàng.
 8. Khi deploy thành công, mở URL `onrender.com` mà Render cấp. Render cung cấp HTTPS cho địa chỉ này.
 
@@ -150,9 +150,16 @@ Hướng dẫn tạo dịch vụ: [Render — Your First Deploy](https://render.
 - Nếu không cấu hình `DATABASE_URL`, listing vẫn chạy nhưng API biểu mẫu trả `503` và không báo lưu thành công. Nếu DB/migration/credential hợp lệ, API trả `201` sau khi lưu.
 - Kiểm tra sau khi dịch vụ đã ngủ: lần tải đầu có thể chậm. Đây là giới hạn gói Free, không nhất thiết là lỗi ứng dụng.
 - Kiểm tra Supabase và Render dashboards định kỳ để biết project/service có bị tạm dừng hoặc chạm hạn mức không.
-- Có quy trình xử lý yêu cầu xóa dữ liệu khách và sao lưu database. Không giả định dữ liệu trên gói Free tự có bản sao lưu phù hợp.
+- Trước khi nhận yêu cầu thật, xác định và công khai thời hạn lưu dữ liệu; xác nhận có ít nhất một kênh liên lạc trực tiếp đang được theo dõi để nhận yêu cầu truy cập/chỉnh sửa/xóa.
 
 Không dùng thông tin khách hàng thật để kiểm thử. Nếu cần đánh giá hoạt động thật, thông báo cho người dùng về việc thu thập/lưu dữ liệu và kiểm tra nghĩa vụ pháp lý áp dụng.
+
+### 6.1 Sao lưu và xử lý yêu cầu xóa dữ liệu
+
+- **Sao lưu:** Supabase Free không có sao lưu hằng ngày được quản lý. Trong Dashboard, kiểm tra gói hiện tại và mục **Database → Backups**; đừng giả định có bản sao lưu nếu mục đó không khả dụng. Nếu cần khôi phục định kỳ, chọn gói có sao lưu tự động qua Billing hoặc lập quy trình xuất dữ liệu ngoài Dashboard theo hướng dẫn Supabase. Bản xuất phải được mã hóa, giới hạn người truy cập, lưu ngoài repository và có thời hạn lưu; thử khôi phục vào project kiểm thử riêng trước khi phụ thuộc vào bản sao đó.
+- **Xóa theo yêu cầu:** người vận hành có quyền quản trị mở Supabase Dashboard → **Table Editor** → schema `public` → `contact_requests`, xác minh yêu cầu bằng thông tin tối thiểu đã có rồi xóa đúng hàng bằng công cụ Dashboard. Không cấp `SELECT`/`DELETE` cho role runtime và không tạo API công khai để đọc/xóa dữ liệu. Trả lời người yêu cầu qua kênh đã xác minh, không đưa dữ liệu cá nhân vào log hoặc ghi chú xử lý.
+- **Bản sao lưu sau khi xóa:** quy định trước thời hạn lưu backup và cách ngăn bản sao cũ làm dữ liệu bị khôi phục trở lại. Nếu phải khôi phục, xử lý lại các yêu cầu xóa còn hiệu lực trước khi mở database cho website.
+- **Tự xác nhận trên Dashboard:** trước khi go-live, kiểm tra người phụ trách có quyền truy cập Table Editor, biết cách tìm/xóa một bản ghi thử, biết nơi kiểm tra backup/giới hạn gói, và có kênh để nhận yêu cầu quyền riêng tư. Không thực hiện các thao tác này trên project production trong quá trình rà soát này.
 
 ## 7. Chuyển sang máy chủ tự thuê
 
@@ -174,3 +181,4 @@ Docker và PostgreSQL là các giao diện tiêu chuẩn; Render chỉ là nơi 
 - [Render custom domains and TLS](https://render.com/docs/custom-domains)
 - [Supabase pricing and quotas](https://supabase.com/pricing)
 - [Supabase PostgreSQL connection methods](https://supabase.com/docs/guides/database/connecting-to-postgres)
+- [Supabase database backups](https://supabase.com/docs/guides/platform/backups)
