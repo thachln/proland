@@ -1,10 +1,16 @@
 use std::{
-    collections::HashMap, env, error::Error, fs, io, net::SocketAddr, path::Path, sync::Arc,
-    time::Duration,
+    collections::{HashMap, VecDeque},
+    env,
+    error::Error,
+    fs, io,
+    net::{IpAddr, SocketAddr},
+    path::Path,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
 };
 
 use axum::{
-    extract::{rejection::JsonRejection, DefaultBodyLimit, Path as AxumPath, State},
+    extract::{rejection::JsonRejection, ConnectInfo, DefaultBodyLimit, Path as AxumPath, State},
     http::{header::HeaderValue, HeaderMap, StatusCode},
     response::IntoResponse,
     routing::{get, post},
@@ -21,6 +27,42 @@ struct AppState {
     properties: Arc<Vec<Property>>,
     has_data_issues: bool,
     contact_pool: Option<PgPool>,
+    contact_rate_limiter: Arc<ContactRateLimiter>,
+}
+
+const CONTACT_RATE_LIMIT: usize = 5;
+const CONTACT_RATE_WINDOW: Duration = Duration::from_secs(15 * 60);
+const CONTACT_RATE_MAX_CLIENTS: usize = 4096;
+
+#[derive(Default)]
+struct ContactRateLimiter {
+    attempts: Mutex<HashMap<IpAddr, VecDeque<Instant>>>,
+}
+
+impl ContactRateLimiter {
+    fn check_at(&self, ip: IpAddr, now: Instant) -> Result<bool, ()> {
+        let mut attempts = self.attempts.lock().map_err(|_| ())?;
+        attempts.retain(|_, timestamps| {
+            timestamps.retain(|timestamp| {
+                now.saturating_duration_since(*timestamp) < CONTACT_RATE_WINDOW
+            });
+            !timestamps.is_empty()
+        });
+
+        if !attempts.contains_key(&ip) {
+            if attempts.len() >= CONTACT_RATE_MAX_CLIENTS {
+                return Ok(false);
+            }
+            attempts.insert(ip, VecDeque::new());
+        }
+
+        let client_attempts = attempts.get_mut(&ip).expect("client bucket was inserted");
+        if client_attempts.len() >= CONTACT_RATE_LIMIT {
+            return Ok(false);
+        }
+        client_attempts.push_back(now);
+        Ok(true)
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -448,8 +490,32 @@ async fn get_property(
 
 async fn submit_contact(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     payload: Result<Json<ContactRequest>, JsonRejection>,
 ) -> impl IntoResponse {
+    match state
+        .contact_rate_limiter
+        .check_at(peer.ip(), Instant::now())
+    {
+        Ok(true) => {}
+        Ok(false) => {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(ApiMessage {
+                    message: "Bạn đã gửi quá nhiều yêu cầu liên lạc. Vui lòng thử lại sau.",
+                }),
+            )
+        }
+        Err(()) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ApiMessage {
+                    message: "Máy chủ chưa thể xử lý yêu cầu. Vui lòng thử lại sau.",
+                }),
+            )
+        }
+    }
+
     let Json(request) = match payload {
         Ok(payload) => payload,
         Err(rejection) => {
@@ -553,19 +619,24 @@ async fn main() -> Result<(), Box<dyn Error>> {
         properties: Arc::new(loaded.properties),
         has_data_issues: loaded.has_issues,
         contact_pool,
+        contact_rate_limiter: Arc::new(ContactRateLimiter::default()),
     };
     let app = Router::new()
         .route("/api/properties", get(list_properties))
         .route("/api/properties/{id}", get(get_property))
         .route("/api/contact", post(submit_contact))
-        .layer(DefaultBodyLimit::max(16 * 1024))
+        .layer(DefaultBodyLimit::max(12 * 1024))
         .fallback_service(ServeDir::new("public").append_index_html_on_directories(true))
         .with_state(state);
 
     let address = SocketAddr::from(([0, 0, 0, 0], port));
     let listener = TcpListener::bind(address).await?;
     println!("ProLand is listening on http://{address}");
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
 
@@ -713,6 +784,30 @@ mod tests {
         let mut missing_consent = valid_contact_request();
         missing_consent.consent = false;
         assert!(validate_contact(missing_consent, &properties).is_err());
+    }
+
+    #[test]
+    fn limits_contact_requests_per_client_and_expires_old_attempts() {
+        let limiter = ContactRateLimiter::default();
+        let now = Instant::now();
+        let client = "192.0.2.10".parse().unwrap();
+        let other_client = "192.0.2.11".parse().unwrap();
+
+        for offset in 0..CONTACT_RATE_LIMIT {
+            assert!(limiter
+                .check_at(client, now + Duration::from_secs(offset as u64))
+                .unwrap());
+        }
+        assert!(!limiter
+            .check_at(client, now + Duration::from_secs(10))
+            .unwrap());
+        assert!(limiter.check_at(other_client, now).unwrap());
+        assert!(limiter
+            .check_at(
+                client,
+                now + CONTACT_RATE_WINDOW + Duration::from_secs(CONTACT_RATE_LIMIT as u64)
+            )
+            .unwrap());
     }
 
     #[tokio::test]

@@ -8,6 +8,7 @@ Website giới thiệu nhà và đất. Nội dung listing đọc từ JSON tron
 - **HTML/CSS/JavaScript thuần:** không cần Node.js hay bước build frontend.
 - **JSON:** là nguồn dữ liệu listing; tin `draft` và `is_sample: true` bị loại khỏi API công khai.
 - **Giao diện:** có danh sách, trang chi tiết, tìm theo tiêu đề/khu vực và lọc loại/trạng thái; hiển thị giá, diện tích, ảnh đã duyệt và các kênh liên lạc người bán đã cung cấp.
+- **Kênh liên lạc:** nút điện thoại và các nền tảng chat đọc cấu hình công khai ở `public/contact-links.json`; để trống thì nút không hoạt động. Chỉ biểu mẫu website được lưu vào PostgreSQL; chat chỉ mở nền tảng tương ứng.
 - **Docker:** cùng image có thể chạy trên Render hoặc máy chủ tự thuê.
 
 Các file chính:
@@ -16,6 +17,7 @@ Các file chính:
 Cargo.toml          Cấu hình Rust
 src/main.rs         API và web server
 public/             Giao diện trình duyệt
+  contact-links.json  Tài khoản liên lạc công khai của website
 data/properties/    JSON bất động sản
 migrations/         Migration PostgreSQL có phiên bản
 .env.example        Mẫu cấu hình local, chỉ chứa placeholder
@@ -58,7 +60,12 @@ Kiểm tra trước khi chia sẻ thay đổi:
 cargo fmt --check
 cargo test
 cargo build --release
+node --test tests/contact-ui.test.mjs
 ```
+
+Các kênh liên lạc dùng cho toàn website được cấu hình riêng trong `public/contact-links.json`. Thay giá trị rỗng bằng số điện thoại thật cho `phone`; với `zalo`, `whatsapp`, `viber`, nhập số quốc tế kèm mã quốc gia. Dùng tên tài khoản Messenger cho `facebook_messenger`. `public/contact-links.example.json` có chuỗi mẫu để tham khảo, không phải thông tin tài khoản thật và sẽ không bật nút. Những giá trị cấu hình này là công khai vì được gửi tới trình duyệt; không đặt mật khẩu, key hoặc cấu hình máy chủ vào đây.
+
+Các tin riêng lẻ có thể tiếp tục khai báo `seller_contact` trong JSON bất động sản. Kênh chat chỉ chuyển khách sang ứng dụng/nền tảng tương ứng, nội dung hội thoại không tự động vào PostgreSQL. Biểu mẫu website tại `POST /api/contact` mới là kênh lưu yêu cầu; xem [thông báo quyền riêng tư](public/privacy.html) để biết dữ liệu nào được lưu. Backend giới hạn 5 yêu cầu trong 15 phút cho mỗi địa chỉ kết nối (theo từng tiến trình), giới hạn body ở 12 KiB, xác thực lại dữ liệu và không ghi nội dung yêu cầu hay bí mật vào log. Khi chạy sau proxy hoặc nhiều bản sao, cần cấu hình giới hạn chia sẻ/nhận diện địa chỉ phù hợp tại hạ tầng.
 
 ## Chạy bằng Docker
 
@@ -151,7 +158,7 @@ Nếu `docker build` lỗi, đọc dòng lỗi đầu tiên có nhãn `ERROR` v�
 - `GET /api/properties/{id}` trả chi tiết tin đã công khai.
 - Các kênh người bán có thể công khai được khai báo tùy chọn trong `seller_contact`; giao diện hiển thị kênh có dữ liệu ở danh sách và trang chi tiết.
 - JSON lỗi, thiếu trường bắt buộc, mã tin sai định dạng hoặc trùng mã bị bỏ qua; danh sách vẫn hoạt động và giao diện báo có dữ liệu cần kiểm tra.
-- `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn Supabase và migration tạo bảng](docs/huong-dan-supabase.md) trước khi cấu hình.
+- `POST /api/contact` xác thực dữ liệu, gắn mã tin khi gửi từ trang chi tiết, giới hạn tốc độ/kích thước và ghi yêu cầu vào PostgreSQL bằng truy vấn tham số hóa. Xem [hướng dẫn Supabase và migration tạo bảng](docs/huong-dan-supabase.md) trước khi cấu hình.
 - Migration tạo bảng có RLS, chỉ cấp quyền `INSERT` cho vai trò runtime riêng và thu hồi quyền API trực tiếp của `anon`, `authenticated`, `service_role` và `PUBLIC`. Nếu DB không cấu hình hoặc lỗi, API trả 503 mà không báo thành công.
 - Tin mẫu/nháp trong `data/properties/` không xuất hiện công khai; unit test dùng fixture hư cấu riêng, không đọc dữ liệu tin người dùng. Các tin hiện có chưa chứa trường `seller_contact`, nên chưa có kênh liên lạc người bán nào để hiển thị.
 

@@ -266,10 +266,10 @@ Không hiển thị stack trace, SQL error, connection string hoặc database pa
 - Không cấp quyền ghi trực tiếp cho `anon`/publishable key để làm vòng qua backend; giữ quyền truy cập của ứng dụng qua API ProLand.
 - `.env` và `.env.migrate` phải ở ngoài Git. Nếu credential bị lộ, thu hồi/đổi ngay trong Supabase và cập nhật secret ở mọi môi trường.
 - Biểu mẫu thu thập thông tin liên lạc cá nhân: thông báo mục đích, giới hạn người có quyền truy cập và xóa dữ liệu khi không còn cần thiết.
-- API hiện là endpoint công khai; trước khi quảng bá rộng, cần bổ sung/đánh giá rate limiting và biện pháp chống spam. Không giả định RLS ngăn được spam gửi qua API backend.
+- API công khai hiện giới hạn 5 yêu cầu trong 15 phút cho mỗi địa chỉ socket, giới hạn body 12 KiB và xác thực đầu vào. Bộ đếm tồn tại trong bộ nhớ của từng tiến trình; nếu đặt sau reverse proxy, nhiều tiến trình hoặc nhiều máy chủ, cần cấu hình giới hạn chia sẻ và bảo đảm hạ tầng xác định đúng địa chỉ khách. Không giả định RLS ngăn được spam gửi qua API backend.
 - Lập lịch sao lưu phù hợp với mức độ quan trọng của dữ liệu và kiểm tra khả năng khôi phục. Không mặc định gói miễn phí có sao lưu đáp ứng yêu cầu kinh doanh.
 
-## 13. Checklist trước khi nhận liên hệ thật
+## 13. Checklist trước khi nhận yêu cầu liên lạc thật
 
 - [ ] Đã chọn đúng project và kiểm tra trạng thái project đang hoạt động.
 - [ ] Đã tạo `proland_runtime` riêng; role không phải superuser, không `BYPASSRLS`.
